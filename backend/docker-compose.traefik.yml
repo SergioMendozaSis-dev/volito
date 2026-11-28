@@ -1,0 +1,75 @@
+# ==============================================================================
+# DarkoSync AI Brain & IoT Gateway — Production Traefik Stack
+# VPS Host: srv1610866.hstgr.cloud | Multi-Tenant Anti-Strike Hardened
+# ==============================================================================
+
+version: "3.8"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: darkosync_iot_app
+    restart: unless-stopped
+    user: "1000:1000"
+    env_file:
+      - .env
+    # ZERO EXPOSED PORTS (ports: to 0.0.0.0 is strictly forbidden by VPS spec)
+    expose:
+      - "8000"
+    networks:
+      - proxy
+      - darkosync_iot_internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+        reservations:
+          memory: 128M
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.darkosync_iot.rule=Host(`${DOMAIN_NAME:-iot.fundacion-nuestra-esperanza.cloud}`)"
+      - "traefik.http.routers.darkosync_iot.entrypoints=websecure"
+      - "traefik.http.routers.darkosync_iot.tls=true"
+      - "traefik.http.routers.darkosync_iot.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.darkosync_iot.middlewares=security-headers@file,fundacion-ratelimit@docker"
+      - "traefik.http.services.darkosync_iot.loadbalancer.server.port=8000"
+      - "traefik.http.services.darkosync_iot.loadbalancer.passHostHeader=true"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: darkosync_iot_worker
+    restart: unless-stopped
+    user: "1000:1000"
+    command: ["python", "main_worker.py"]
+    env_file:
+      - .env
+    # Worker is purely internal: communicates ONLY with DB & Redis, NOT on proxy
+    networks:
+      - darkosync_iot_internal
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+        reservations:
+          memory: 96M
+
+networks:
+  # Traefik v3 external proxy network (managed centrally on host)
+  proxy:
+    external: true
+  # Isolated private bridge network for internal communication
+  darkosync_iot_internal:
+    driver: bridge

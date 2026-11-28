@@ -1,0 +1,14 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.git/
+.gitignore
+.env
+voice_samples/
+test_voices.py
+.pytest_cache/
+tests/
+*.log

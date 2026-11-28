@@ -1,0 +1,353 @@
+"""VoloBot (fase sin altavoz).
+
+Modo por defecto (config.PUSH_TO_TALK = True): mantén el botón pulsado y habla; el audio
+del micrófono se manda al backend mientras el botón está presionado. Al soltarlo, el backend
+transcribe, consulta el RAG y devuelve STATE / DISPLAY, que se muestran en la pantalla.
+
+Con PUSH_TO_TALK = False el ESP32 transmite audio continuo y el backend detecta "Hey VoloBot"
+(requiere WAKE_WORD_ENABLED=true en backend/.env); el botón, si USE_BUTTON, manda WAKE.
+"""
+
+import time
+import ujson as json
+import network
+from machine import Pin
+
+import config
+import display
+from ws_client import WebSocketClient
+
+from mic import create_microphone
+
+mic = create_microphone()   # adaptador según config.MIC_TYPE; main solo usa la interfaz Microphone
+
+ws = None
+server_state = "IDLE"
+button = None
+image_left = 0   # bytes de imagen que faltan por recibir (IMAGE_BEGIN + frames binarios)
+
+# Solo modo wake word: la interrupción levanta una bandera (antirrebote 300 ms).
+_button_flag = False
+_button_last = 0
+
+
+def _on_button(_pin):
+    global _button_flag, _button_last
+    now = time.ticks_ms()
+    if time.ticks_diff(now, _button_last) > 300:
+        _button_last = now
+        _button_flag = True
+
+
+def init_button():
+    global button
+    if config.PUSH_TO_TALK:
+        button = Pin(config.BUTTON_PIN, Pin.IN, Pin.PULL_UP)
+        print("Modo botón (mantener y hablar) en GPIO", config.BUTTON_PIN)
+    elif config.USE_BUTTON:
+        btn = Pin(config.BUTTON_PIN, Pin.IN, Pin.PULL_UP)
+        btn.irq(trigger=Pin.IRQ_FALLING, handler=_on_button)
+        print("Modo Hey VoloBot + botón WAKE en GPIO", config.BUTTON_PIN)
+
+
+def take_button():
+    global _button_flag
+    if _button_flag:
+        _button_flag = False
+        return True
+    return False
+
+
+def connect_wifi():
+    sta = network.WLAN(network.STA_IF)
+    if not sta.isconnected() or sta.ifconfig()[0] == '0.0.0.0':
+        networks = getattr(config, "WIFI_NETWORKS", [(config.WIFI_SSID, config.WIFI_PASSWORD)])
+        for ssid, pwd in networks:
+            try:
+                sta.active(False)
+                time.sleep_ms(200)
+            except Exception:
+                pass
+            sta.active(True)
+            time.sleep_ms(200)
+            print("Intentando WiFi:", ssid)
+            try:
+                sta.connect(ssid, pwd)
+            except Exception as e:
+                print("Error al iniciar conexión WiFi:", e)
+                continue
+            for _ in range(30):
+                if sta.isconnected() and sta.ifconfig()[0] != '0.0.0.0':
+                    print("Conectado con éxito a:", ssid)
+                    break
+                time.sleep_ms(300)
+            if sta.isconnected() and sta.ifconfig()[0] != '0.0.0.0':
+                break
+            else:
+                try:
+                    sta.disconnect()
+                except Exception:
+                    pass
+                time.sleep_ms(300)
+    print("WiFi OK:", sta.ifconfig())
+
+
+def ws_path():
+    return "{}?token={}&role=device&device_id={}&rate={}".format(
+        config.WS_PATH, config.DEVICE_TOKEN, config.DEVICE_ID, mic.sample_rate
+    )
+
+
+def send_action(action, extra=None):
+    payload = {"action": action}
+    if extra:
+        payload.update(extra)
+    ws.send_text(json.dumps(payload))
+
+
+def handle_server_message(opcode, payload):
+    global server_state, image_left
+    if opcode == 0x2:  # binario: trozos de la imagen que anunció IMAGE_BEGIN
+        if image_left > 0:
+            display.image_chunk(payload)
+            image_left -= len(payload)
+            if image_left <= 0:
+                image_left = 0
+                import gc
+                gc.collect()
+                print("<- imagen completa")
+        return
+    if opcode != 0x1:
+        return
+
+    try:
+        data = json.loads(payload)
+    except ValueError:
+        print("JSON inválido:", payload)
+        return
+
+    msg_type = data.get("type")
+    if msg_type == "INTERRUPT":
+        if image_left > 0:
+            print("<- INTERRUPT: cancelando imagen")
+            image_left = 0
+            display.set_state("IDLE")
+    elif msg_type == "STATE":
+        new_state = data.get("state", "IDLE")
+        mood = data.get("mood", "neutral")
+        if image_left > 0 and new_state in ("LISTENING", "IDLE"):
+            image_left = 0
+        server_state = new_state
+        print("<- STATE:", server_state, "mood:", mood)
+        display.set_state(server_state, mood=mood)
+    elif msg_type == "IMAGE_BEGIN":
+        import gc
+        gc.collect()
+        image_left = data.get("size", 0)
+        server_state = "IDLE"   # con una imagen en pantalla ya se puede volver a grabar
+        print("<- IMAGE_BEGIN:", data.get("kind"), image_left, "bytes")
+        display.image_begin()
+    elif msg_type == "DISPLAY":
+        image_left = 0
+        print("<- DISPLAY:", data.get("text", ""))
+        display.show_text(data.get("text", ""))
+    elif msg_type == "PONG":
+        pass
+
+
+def connect_ws():
+    global ws
+    ws = WebSocketClient(config.WS_HOST, config.WS_PORT, ws_path(), use_ssl=(config.WS_PORT == 443))
+    ws.connect()
+    print("WebSocket conectado con éxito a %s:%d" % (config.WS_HOST, config.WS_PORT))
+
+
+def main():
+    global image_left, server_state
+    import gc
+    gc.collect()
+    display.init()
+    display.set_state("IDLE")
+
+    connect_wifi()
+    gc.collect()
+    print("Before connect_ws, free RAM:", gc.mem_free(), "alloc:", gc.mem_alloc())
+    connected = False
+    for attempt in range(5):
+        try:
+            connect_ws()
+            connected = True
+            break
+        except Exception as exc:
+            print("Intento WS falló (%d/5): %s" % (attempt + 1, exc))
+            time.sleep_ms(2000)
+    if not connected:
+        raise OSError("Fallo crítico al conectar WebSocket")
+    mic.init()
+    init_button()
+
+    last_ping = time.ticks_ms()
+    last_stat = time.ticks_ms()
+    last_level = time.ticks_ms()
+    sent_bytes = 0
+    recording = False
+    rec_start = 0
+    release_count = 0
+
+    while True:
+        if not ws.connected:
+            if recording:
+                print("Se cayó la conexión grabando; descarto la grabación")
+                recording = False
+                release_count = 0
+            image_left = 0
+            display.set_state("IDLE")
+            print("WS desconectado, reconectando en 2s...")
+            time.sleep_ms(2000)
+            try:
+                connect_wifi()
+                connect_ws()
+            except Exception as exc:
+                print("Reintento falló:", exc)
+            continue
+
+        try:
+            frame = ws.poll()
+            if frame:
+                handle_server_message(*frame)
+                if image_left > 0:
+                    img_deadline = time.ticks_add(time.ticks_ms(), 4000)
+                    while image_left > 0 and ws.connected and time.ticks_diff(img_deadline, time.ticks_ms()) > 0:
+                        if config.USE_BUTTON and button.value() == 0:
+                            print("Botón pulsado durante descarga de imagen -> cancelando imagen")
+                            image_left = 0
+                            break
+                        f = ws.poll()
+                        if f:
+                            img_deadline = time.ticks_add(time.ticks_ms(), 2500)
+                            handle_server_message(*f)
+                        else:
+                            time.sleep_ms(1)
+
+                    if image_left > 0:
+                        print("<- Timeout recibiendo imagen (%d bytes pendientes). Restaurando cara." % image_left)
+                        image_left = 0
+                        display.set_state(server_state or "IDLE")
+
+            if config.PUSH_TO_TALK:
+                now = time.ticks_ms()
+                if recording:
+                    chunk = mic.read_chunk()
+                    if chunk:
+                        ws.send_binary(chunk)
+                        sent_bytes += len(chunk)
+
+                    # Send ping every 6s even while recording to keep Cloudflare Tunnel active
+                    if time.ticks_diff(now, last_ping) > 6000:
+                        ws.ping()
+                        last_ping = now
+
+                    # Detección de liberación del botón con antirrebote robusto:
+                    # Requiere 3 lecturas consecutivas en 1 (~90ms) para confirmar que se soltó.
+                    if button.value() == 0:
+                        release_count = 0
+                    else:
+                        release_count += 1
+                        if release_count >= 3:
+                            last_chunk = mic.read_chunk()
+                            if last_chunk:
+                                ws.send_binary(last_chunk)
+                            send_action("END_SPEECH", {"device_id": config.DEVICE_ID})
+                            recording = False
+                            release_count = 0
+                            server_state = "THINKING"
+                            display.set_state("THINKING", mood="curious")
+                            print("botón soltado tras %d ms -> END_SPEECH (nivel mic: %d)" % (
+                                time.ticks_diff(now, rec_start), mic.last_peak
+                            ))
+
+                    if recording and time.ticks_diff(now, rec_start) > 25000:
+                        last_chunk = mic.read_chunk()
+                        if last_chunk:
+                            ws.send_binary(last_chunk)
+                        send_action("END_SPEECH", {"device_id": config.DEVICE_ID})
+                        recording = False
+                        release_count = 0
+                        server_state = "THINKING"
+                        display.set_state("THINKING", mood="curious")
+                        print("Límite máx de grabación alcanzado (25s) -> END_SPEECH")
+
+                elif button.value() == 0:
+                    time.sleep_ms(15)              # antirrebote inicial
+                    if button.value() == 0:
+                        image_left = 0             # interrumpe cualquier descarga de imagen activa
+                        server_state = "LISTENING"
+                        display.set_state("LISTENING", mood="curious")
+                        mic.flush()                # descarta muestras previas en buffer I2S
+                        send_action("START_SPEECH")
+                        recording = True
+                        rec_start = time.ticks_ms()
+                        release_count = 0
+                        print("botón pulsado -> START_SPEECH")
+            else:
+                if take_button():
+                    print("botón -> WAKE")
+                    send_action("WAKE")
+                chunk = mic.read_chunk()
+                if chunk and ws.connected:
+                    ws.send_binary(chunk)
+                    sent_bytes += len(chunk)
+
+            if time.ticks_diff(time.ticks_ms(), last_ping) > 7000:
+                ws.ping()
+                last_ping = time.ticks_ms()
+        except OSError as exc:
+            print("Error de red:", exc)
+            try:
+                with open("network_error.txt", "w") as f:
+                    f.write("Network error: " + str(exc) + "\n")
+            except Exception:
+                pass
+            if recording:
+                recording = False
+                display.set_state("IDLE")
+            ws.close()
+            continue
+
+        if (
+            config.MIC_LEVEL_INTERVAL_MS
+            and not recording
+            and time.ticks_diff(time.ticks_ms(), last_level) >= config.MIC_LEVEL_INTERVAL_MS
+        ):
+            level = mic.measure_level()
+            last_level = time.ticks_ms()
+            note = "  <- SIN SEÑAL" if level == 0 else ("  <- SATURADO" if level >= 64000 else "")
+            print("nivel mic: %5d / 65535%s" % (level, note))
+
+        if not config.PUSH_TO_TALK and time.ticks_diff(time.ticks_ms(), last_stat) > 5000:
+            print("audio enviado: %d KB | nivel mic: %d" % (sent_bytes // 1024, mic.last_peak))
+            last_stat = time.ticks_ms()
+
+        if not recording:
+            try:
+                display.tick()   # parpadeo y gesticulación de boca
+            except Exception as exc:
+                print("display.tick error:", exc)
+            time.sleep_ms(5)
+
+
+print("Iniciando en 3 s (Ctrl+C ahora para detener y poder copiar archivos)")
+time.sleep(3)
+
+while True:
+    try:
+        main()
+    except Exception as exc:
+        print("VOLOBOT_ERROR:", exc)
+        try:
+            import sys
+            with open("last_error.txt", "w") as f:
+                sys.print_exception(exc, f)
+        except Exception:
+            pass
+        time.sleep_ms(3000)
