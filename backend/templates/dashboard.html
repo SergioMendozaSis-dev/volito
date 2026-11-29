@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DarkoSync — Resumen del Negocio & Tótems IoT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+
+    <!-- SIDEBAR DARKOSYNC -->
+    <aside class="sidebar">
+        <div class="brand" onclick="switchTab('dashboard')">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </div>
+            <div class="brand-title">DARKOSYNC</div>
+        </div>
+
+        <nav aria-label="Navegación principal">
+        <ul class="nav-list">
+            <li class="nav-item active" id="nav-dashboard">
+                <button type="button" aria-current="page" onclick="switchTab('dashboard')">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                    <span>Inicio</span>
+                </button>
+            </li>
+            <li class="nav-item" id="nav-simulator">
+                <button type="button" onclick="switchTab('simulator')">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+                    <span>Control del bot</span>
+                    <span class="nav-badge">LIVE</span>
+                </button>
+            </li>
+            <li class="nav-item" id="nav-devices">
+                <button type="button" onclick="switchTab('devices')">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+                    <span>Dispositivos IoT</span>
+                </button>
+            </li>
+            <li class="nav-item" id="nav-sales">
+                <button type="button" onclick="switchTab('sales')">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                    <span>Ventas & QR</span>
+                </button>
+            </li>
+            <li class="nav-item" id="nav-products">
+                <button type="button" onclick="switchTab('products')">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                    <span>Productos</span>
+                </button>
+            </li>
+            <li class="nav-item" id="nav-alerts">
+                <button type="button" onclick="switchTab('alerts')">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <span>Alertas</span>
+                    <span class="nav-badge" id="sidebar-alerts-badge">2</span>
+                </button>
+            </li>
+        </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+            <div class="footer-tag">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--primary)"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                <span>Un producto de DARKOSYNC</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="main-content">
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="header-title">
+                <h1 id="tab-title">Resumen del negocio</h1>
+                <p id="tab-subtitle">Conoce el rendimiento de tu negocio y el estado de tus tótems en tiempo real.</p>
+            </div>
+            <div class="top-controls">
+                <button class="btn-primary" onclick="toggleTabs()" id="btn-toggle-view" style="padding: 8px 16px; font-size: 0.82rem;">
+                    📡 Consola del Tótem ("El Bicho")
+                </button>
+                <button id="btn-audio-mute" onclick="toggleAudioMute()" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: #cbd5e1; border-radius: 8px; padding: 7px 12px; font-size: 0.78rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;" title="Silenciar / Activar audio del navegador (evita eco local)">
+                    <span id="audio-mute-icon">🔊</span> <span id="audio-mute-label">Audio Web</span>
+                </button>
+                <div class="filter-pill">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Últimos 7 días</span>
+                </div>
+                <div class="admin-profile">
+                    <div class="admin-avatar">AD</div>
+                    <span class="admin-name">Admin</span>
+                    <a href="/iot/logout" title="Cerrar Sesión" style="margin-left: 8px; color: #8496a7; display: flex; align-items: center; text-decoration: none; padding: 4px; border-radius: 6px; transition: color 0.2s;" onmouseover="this.style.color='#f87171'" onmouseout="this.style.color='#8496a7'">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- VISTA 1: DASHBOARD EJECUTIVO -->
+        <div id="view-dashboard" class="tab-content">
+            <!-- FILA 1: CARDS KPI -->
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        </div>
+                        <span class="kpi-label">Ventas completadas</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-ventas">342</div>
+                    <div class="kpi-trend">
+                        <span>↑ 12.5%</span>
+                        <span class="kpi-trend-sub">vs. semana anterior</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        </div>
+                        <span class="kpi-label">Mensajes promedio por venta</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-mensajes">4,2</div>
+                    <div class="kpi-trend">
+                        <span>↓ 8.7%</span>
+                        <span class="kpi-trend-sub">vs. semana anterior</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                        </div>
+                        <span class="kpi-label">Conversión a compra</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-conversion">18,6%</div>
+                    <div class="kpi-trend">
+                        <span>↑ 4.3%</span>
+                        <span class="kpi-trend-sub">vs. semana anterior</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                        </div>
+                        <span class="kpi-label">Tótems operativos</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-totems">1/2</div>
+                    <div class="kpi-trend">
+                        <span>↑ 11.1%</span>
+                        <span class="kpi-trend-sub">vs. semana anterior</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FILA AFORO Y CONTEO DE PERSONAS (VISIÓN ARTIFICIAL) -->
+            <section class="kpi-grid" style="margin-top: 16px;">
+                <div class="kpi-card" style="border-left: 3px solid #00e575;">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap" style="color: #00e575;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+                        </div>
+                        <span class="kpi-label">Entradas (Línea Virtual IN)</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-people-in">0</div>
+                    <div class="kpi-trend">
+                        <span style="color:#00e575;">↓ Flujo Entrante</span>
+                        <span class="kpi-trend-sub">Cámara de Visión</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card" style="border-left: 3px solid #f59e0b;">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap" style="color: #f59e0b;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                        </div>
+                        <span class="kpi-label">Salidas (Línea Virtual OUT)</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-people-out">0</div>
+                    <div class="kpi-trend">
+                        <span style="color:#f59e0b;">↑ Flujo Saliente</span>
+                        <span class="kpi-trend-sub">Cámara de Visión</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card" style="border-left: 3px solid #38bdf8;">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap" style="color: #38bdf8;">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        </div>
+                        <span class="kpi-label">Aforo Actual en Local</span>
+                    </div>
+                    <div class="kpi-value" id="kpi-people-occ">0</div>
+                    <div class="kpi-trend">
+                        <span style="color:#38bdf8;">👥 Clientes presentes</span>
+                        <span class="kpi-trend-sub">Balance en tiempo real</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FILA 2: INTELIGENCIA COMERCIAL -->
+            <section class="mid-grid">
+                <!-- EMBUDO -->
+                <div class="section-card">
+                    <div class="card-header">
+                        <h2 class="card-title">Embudo conversacional</h2>
+                        <span class="card-action" onclick="switchTab('simulator')">Ver en vivo &rarr;</span>
+                    </div>
+                    <div class="card-subtext">Del primer mensaje a la compra completada.</div>
+
+                    <div class="funnel-list" id="funnel-container">
+                        <div class="funnel-item">
+                            <div class="funnel-meta">
+                                <span class="funnel-label">💬 Conversaciones iniciadas</span>
+                                <span class="funnel-counts"><strong id="funnel-c1">1.840</strong> 100%</span>
+                            </div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 100%;"></div></div>
+                        </div>
+                        <div class="funnel-item">
+                            <div class="funnel-meta">
+                                <span class="funnel-label">📦 Productos consultados</span>
+                                <span class="funnel-counts"><strong id="funnel-c2">1.240</strong> 67.4%</span>
+                            </div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 67.4%;"></div></div>
+                        </div>
+                        <div class="funnel-item">
+                            <div class="funnel-meta">
+                                <span class="funnel-label">🖱️ Productos seleccionados</span>
+                                <span class="funnel-counts"><strong id="funnel-c3">710</strong> 38.6%</span>
+                            </div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 38.6%;"></div></div>
+                        </div>
+                        <div class="funnel-item">
+                            <div class="funnel-meta">
+                                <span class="funnel-label">🛒 Ventas completadas</span>
+                                <span class="funnel-counts"><strong id="funnel-c4">342</strong> 18.6%</span>
+                            </div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 18.6%;"></div></div>
+                        </div>
+                    </div>
+
+                    <div class="info-footer">
+                        <span>ⓘ Los eventos se calculan en tiempo real: una conversación puede incluir varias consultas y productos.</span>
+                    </div>
+                </div>
+
+                <!-- PRODUCTOS TOP -->
+                <div class="section-card">
+                    <div class="card-header">
+                        <h2 class="card-title">Productos más preguntados</h2>
+                        <span class="card-action" onclick="switchTab('simulator')">Probar en IA &rarr;</span>
+                    </div>
+                    <div class="card-subtext">Catálogo con mayor interés en el tótem.</div>
+
+                    <div class="top-products-list" id="top-products-container">
+                        <div class="product-row">
+                            <div class="product-rank">1</div>
+                            <img class="product-thumb" src="/iot/product-image/funda-rigida-mate-5fvk" alt="Funda Rígida Mate">
+                            <div class="product-info">
+                                <div class="product-name">Funda Rígida Mate</div>
+                                <div class="product-queries">428 consultas &bull; Bs. 140.00</div>
+                            </div>
+                            <div class="product-share">18.5%</div>
+                        </div>
+                        <div class="product-row">
+                            <div class="product-rank">2</div>
+                            <img class="product-thumb" src="/iot/product-image/funda-de-silicona-ultrafina-l2kj" alt="Audífonos Pro">
+                            <div class="product-info">
+                                <div class="product-name">Audífonos Inalámbricos Pro</div>
+                                <div class="product-queries">316 consultas &bull; Bs. 220.00</div>
+                            </div>
+                            <div class="product-share">14.7%</div>
+                        </div>
+                        <div class="product-row">
+                            <div class="product-rank">3</div>
+                            <img class="product-thumb" src="/iot/product-image/funda-de-silicona-ultrafina-l2kj" alt="Funda Silicona">
+                            <div class="product-info">
+                                <div class="product-name">Funda Silicona Ultrafina</div>
+                                <div class="product-queries">245 consultas &bull; Bs. 120.00</div>
+                            </div>
+                            <div class="product-share">12.6%</div>
+                        </div>
+                    </div>
+
+                    <div class="info-footer">
+                        <span>ⓘ Incluye consultas únicas por producto. No cuenta repeticiones en la misma conversación.</span>
+                    </div>
+                </div>
+
+                <!-- RENDIMIENTO DE VENTAS -->
+                <div class="section-card">
+                    <div class="card-header">
+                        <h2 class="card-title">Rendimiento de ventas</h2>
+                        <span class="card-action" onclick="switchTab('simulator')">Simular compra &rarr;</span>
+                    </div>
+                    <div class="card-subtext">Facturación acumulada (Últimos 7 días).</div>
+
+                    <div class="revenue-total-row">
+                        <div class="revenue-total" id="revenue-total-val">Bs. 8.420,50</div>
+                    </div>
+                    <div class="kpi-trend" style="margin-bottom: 8px;">
+                        <span>↑ 12.5%</span>
+                        <span class="kpi-trend-sub">vs. semana anterior</span>
+                    </div>
+
+                    <div class="chart-box">
+                        <div class="chart-container">
+                            <svg id="sales-chart-svg" class="sales-svg" viewBox="0 0 320 120" preserveAspectRatio="none">
+                                <defs>
+                                    <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
+                                        <stop offset="0%" stop-color="#00e575" stop-opacity="0.32" />
+                                        <stop offset="100%" stop-color="#00e575" stop-opacity="0.00" />
+                                    </linearGradient>
+                                </defs>
+                                <line x1="0" y1="20" x2="320" y2="20" stroke="#18232e" stroke-dasharray="3,3" />
+                                <line x1="0" y1="60" x2="320" y2="60" stroke="#18232e" stroke-dasharray="3,3" />
+                                <line x1="0" y1="100" x2="320" y2="100" stroke="#18232e" stroke-dasharray="3,3" />
+                                <path d="M 10,95 Q 60,75 110,65 T 210,35 T 270,55 T 310,40 L 310,120 L 10,120 Z" fill="url(#areaGradient)" />
+                                <path d="M 10,95 Q 60,75 110,65 T 210,35 T 270,55 T 310,40" fill="none" stroke="#00e575" stroke-width="2.5" />
+                                <circle cx="10" cy="95" r="3.5" fill="#00e575" />
+                                <circle cx="60" cy="78" r="3" fill="#00e575" />
+                                <circle cx="110" cy="65" r="3" fill="#00e575" />
+                                <circle cx="160" cy="50" r="3" fill="#00e575" />
+                                <circle cx="210" cy="35" r="4.5" fill="#ffffff" stroke="#00e575" stroke-width="2" />
+                                <circle cx="270" cy="55" r="3" fill="#00e575" />
+                                <circle cx="310" cy="40" r="3.5" fill="#00e575" />
+                            </svg>
+                        </div>
+                        <div id="chart-dates-row" style="display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--text-sub); margin-top: 6px; font-family: 'JetBrains Mono', monospace;">
+                            <span>1 abr</span><span>2 abr</span><span>3 abr</span><span>4 abr</span><span>5 abr</span><span>6 abr</span><span>7 abr</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- FILA 3: IOT HARDWARE & ALERTAS -->
+            <section class="bottom-grid">
+                <div class="section-card">
+                    <div class="card-header">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <h2 class="card-title">Estado de dispositivos IoT</h2>
+                            <span class="status-pill normal" id="totem-status-badge">&bull; En línea</span>
+                        </div>
+                        <span class="card-action" onclick="switchTab('simulator')">Ver pantalla 240x240 &rarr;</span>
+                    </div>
+                    <div class="card-subtext">Monitoreo del nodo físico ESP32-S3 y periféricos en tiempo real.</div>
+
+                    <table class="iot-table">
+                        <tbody id="iot-table-body">
+                            <tr>
+                                <td>
+                                    <div class="iot-node-label">
+                                        <span>🌡️</span>
+                                        <span>Temperatura del ESP32</span>
+                                    </div>
+                                </td>
+                                <td class="iot-node-val">38,4 °C</td>
+                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="iot-node-label">
+                                        <span>📶</span>
+                                        <span>Conexión Wi-Fi / Gateway</span>
+                                    </div>
+                                </td>
+                                <td class="iot-node-val" id="iot-wifi">Conectado (-56 dBm)</td>
+                                <td style="text-align: right;"><span class="status-pill normal">Activo</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="iot-node-label">
+                                        <span>🖥️</span>
+                                        <span>Pantalla ST7789 (240x240)</span>
+                                    </div>
+                                </td>
+                                <td class="iot-node-val">Operativa (IPS SPI)</td>
+                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="iot-node-label">
+                                        <span>🎙️</span>
+                                        <span>Audio I2S (Mic & Parlante)</span>
+                                    </div>
+                                </td>
+                                <td class="iot-node-val">16 kHz Mono DMA</td>
+                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                            </tr>
+                            <tr>
+                                <td>
+                                    <div class="iot-node-label">
+                                        <span>⚡</span>
+                                        <span>Memoria RAM Heap Libre</span>
+                                    </div>
+                                </td>
+                                <td class="iot-node-val">148 KB libres</td>
+                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="info-footer">
+                        <span>ⓘ Telemetría reportada por el firmware Thin Client vía WebSocket (/ws/iot).</span>
+                    </div>
+                </div>
+
+                <div class="section-card">
+                    <div class="card-header">
+                        <h2 class="card-title">Alertas recientes</h2>
+                        <span class="card-action">Ver todas &rarr;</span>
+                    </div>
+                    <div class="card-subtext">Eventos operativos e incidencias de hardware.</div>
+
+                    <div class="alerts-list" id="alerts-container">
+                        <div class="alert-card">
+                            <div class="alert-icon warn">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                            </div>
+                            <div class="alert-body">
+                                <div class="alert-title">Tótem #001 — Audio I2S</div>
+                                <div class="alert-time">Pico de volumen detectado &bull; Hace 14 min</div>
+                            </div>
+                            <span class="alert-arrow">&rsaquo;</span>
+                        </div>
+
+                        <div class="alert-card">
+                            <div class="alert-icon danger">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                            </div>
+                            <div class="alert-body">
+                                <div class="alert-title">Tótem #002 — Dispositivo offline</div>
+                                <div class="alert-time">Sin ping hace más de 10 min &bull; Sucursal Norte</div>
+                            </div>
+                            <span class="alert-arrow">&rsaquo;</span>
+                        </div>
+                    </div>
+
+                    <div class="info-footer">
+                        <span>ⓘ Las alertas se resuelven automáticamente cuando el nodo se sincroniza.</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- VISTA 2: CONSOLA DE CONTROL DEL TÓTEM (SIMULADOR EN VERDE DARKOYSNC) -->
+        <div id="view-simulator" class="tab-content" style="display: none;">
+            <div class="sim-grid">
+                <!-- COLUMNA IZQUIERDA: PANTALLA TFT 240x240 CON "EL BICHO" -->
+                <div class="tft-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <strong style="font-size: 0.90rem;">Pantalla IPS (240x240)</strong>
+                        <span id="sim-state-pill" class="status-pill normal">IDLE</span>
+                    </div>
+
+                    <div class="tft-screen">
+                        <!-- IMAGEN DEL PRODUCTO O QR DEL BANCO -->
+                        <img id="tft-preview-img" alt="Vista previa 240x240" />
+
+                        <!-- OVERLAY DE PAGO CONFIRMADO -->
+                        <div id="tft-paid-box" class="tft-paid-overlay">
+                            <div class="paid-happy-eyes">
+                                <div class="paid-happy-eye"></div>
+                                <div class="paid-happy-eye"></div>
+                            </div>
+                            <div style="font-size: 2.0rem; line-height: 1; margin-bottom: 4px;">✔</div>
+                            <div style="font-weight: 800; font-size: 0.98rem;">PAGO CONFIRMADO</div>
+                            <div id="tft-paid-amount" style="font-size: 1.15rem; font-weight: 700; margin-top: 6px; color: #bbf7d0;">Bs. 140.00</div>
+                            <div id="tft-paid-order" style="font-size: 0.70rem; margin-top: 4px; opacity: 0.9;">ORD-7158e33a</div>
+                        </div>
+
+                        <!-- CARA ANIMADA DE EL BICHO -->
+                        <div id="tft-face-box" class="tft-face" data-state="IDLE">
+                            <div class="robot-eyes">
+                                <div class="robot-eye"></div>
+                                <div class="robot-eye"></div>
+                            </div>
+                            <div class="robot-mouth"></div>
+                            <div id="robot-face-label" class="robot-state-pill">EL BICHO: IDLE</div>
+                        </div>
+                    </div>
+
+                    <small id="tft-caption" style="color: var(--text-muted); font-size: 0.75rem; text-align: center;">El Bicho en espera (IDLE)</small>
+                    <button id="btn-back-face" class="back-face-btn" onclick="showRobotFace('IDLE', true)">
+                        &larr; Volver a Cara del Robot ("El Bicho")
+                    </button>
+                </div>
+
+                <!-- COLUMNA DERECHA: CONTROLES, VOZ Y HARDWARE -->
+                <div class="controls-panel">
+                    <!-- PASO 1: FLUJO REAL DE VENTA IA + VOZ + QR + PAGO -->
+                    <div class="sim-box">
+                        <div class="sim-box-title">
+                            <strong>Flujo Real de Venta (Donnie IA &rarr; QR Bancario BNB &rarr; Pago)</strong>
+                            <span id="token-usage-badge" class="status-pill normal" style="font-family: 'JetBrains Mono', monospace;">Tokens: —</span>
+                        </div>
+                        <p style="font-size: 0.81rem; color: var(--text-muted); margin-bottom: 12px;">
+                            Hablá con Donnie para ver el producto en la pantalla 240×240, generar el QR real del BNB y registrar el pedido en base de datos.
+                        </p>
+                        <div class="chip-group">
+                            <span style="font-size: 0.74rem; color: var(--text-sub);">Ejemplos rápidos:</span>
+                            <span class="chip-tag" onclick="setQuickPrompt('Hola Donnie, ¿qué laptops o tarjetas gráficas tienes disponibles?')">
+                                1. Consultar catálogo
+                            </span>
+                            <span class="chip-tag" onclick="setQuickPrompt('Quiero comprar la Laptop ASUS ROG Zephyrus G14')">
+                                2. Comprar y generar QR
+                            </span>
+                        </div>
+                        <div class="input-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <input
+                                id="voice-text-input"
+                                class="darko-input"
+                                type="text"
+                                value="Quiero comprar la Laptop ASUS ROG Zephyrus G14"
+                                placeholder="Escribe o habla lo que le dirías a Donnie..."
+                                style="flex: 1 1 260px;"
+                                onkeydown="if(event.key==='Enter') sendVoiceTurn()"
+                            />
+                            <button id="btn-main-talk" class="btn-primary" onclick="sendVoiceTurn()">
+                                🎙️ Hablar con Donnie
+                            </button>
+                            <button id="btn-mic" class="btn-primary" onclick="toggleSpeechRecording()" style="background: #0f172a; border-color: #334155;">
+                                🎤 Dictar por Micrófono
+                            </button>
+                            <button class="btn-pay" onclick="confirmRealPayment()">
+                                ✔ Confirmar Pago QR
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PASO 2: BYOK -->
+                    <div class="sim-box">
+                        <div class="sim-box-title">
+                            <strong>Configuración de Modelo & BYOK (Opcional)</strong>
+                            <span id="byok-status" class="status-pill normal">Llave del Servidor (.env)</span>
+                        </div>
+                        <div class="input-group">
+                            <select id="byok-provider" class="darko-select">
+                                <option value="gemini">Google Gemini (3.1 Flash Lite / 3.5)</option>
+                                <option value="deepseek">DeepSeek Chat</option>
+                                <option value="elevenlabs">ElevenLabs TTS (sk_...)</option>
+                            </select>
+                            <input
+                                id="byok-key-input"
+                                class="darko-input"
+                                type="password"
+                                placeholder="Pega tu API Key de Gemini, DeepSeek o ElevenLabs..."
+                            />
+                            <button class="btn-secondary" onclick="saveByokConfig()">Guardar</button>
+                            <button class="btn-secondary" onclick="clearByokConfig()">Restaurar Default</button>
+                        </div>
+                    </div>
+
+                    <!-- PASO 3: BOTONERA DE DIAGNÓSTICO DE HARDWARE -->
+                    <div class="sim-box">
+                        <div class="sim-box-title">
+                            <strong>Diagnóstico de Hardware ESP32 (0 Tokens IA)</strong>
+                            <span class="status-pill normal">Prueba Directa</span>
+                        </div>
+                        <div class="hw-grid">
+                            <button class="hw-btn" onclick="trigger('idle')">
+                                👁️ Estado: IDLE
+                                <small>Ojos parpadeando</small>
+                            </button>
+                            <button class="hw-btn" onclick="trigger('listening')">
+                                👂 Estado: LISTENING
+                                <small>Micrófono activo</small>
+                            </button>
+                            <button class="hw-btn" onclick="trigger('thinking')">
+                                🤔 Estado: THINKING
+                                <small>Ojos ámbar pensando</small>
+                            </button>
+                            <button class="hw-btn" onclick="trigger('speaking')">
+                                🗣️ SPEAKING + Audio
+                                <small>Boca + onda 16kHz</small>
+                            </button>
+                            <button class="hw-btn" onclick="trigger('product')">
+                                📦 Mostrar Producto Demo
+                                <small>JPEG 240x240</small>
+                            </button>
+                            <button class="hw-btn" onclick="trigger('qr')">
+                                💳 Mostrar QR BNB Demo
+                                <small>Orden ORD-SIM-001</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- CONSOLA DE LOGS WEBSOCKET -->
+                    <div class="sim-box" style="margin-bottom: 0;">
+                        <div class="sim-box-title">
+                            <strong>Consola WebSocket en Vivo (/ws/iot)</strong>
+                            <span id="ws-badge" class="status-pill normal">Conectando...</span>
+                        </div>
+                        <div class="log-panel" id="log"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA 3: FLOTA DE DISPOSITIVOS IOT -->
+        <div id="view-devices" class="tab-content" style="display: none;">
+            <!-- KPIS DE FLOTA -->
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><circle cx="15" cy="9" r="1.5"/><path d="M8 15h8"/></svg>
+                        </div>
+                        <span class="kpi-label">Tótems Físicos Conectados</span>
+                    </div>
+                    <div class="kpi-value" id="dev-kpi-active">0</div>
+                    <div class="kpi-trend">
+                        <span id="dev-kpi-active-status">• Standby</span>
+                        <span class="kpi-trend-sub">enlace WebSocket activo</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                        </div>
+                        <span class="kpi-label">Monitores Web Activos</span>
+                    </div>
+                    <div class="kpi-value" id="dev-kpi-monitors">1</div>
+                    <div class="kpi-trend">
+                        <span>En vivo</span>
+                        <span class="kpi-trend-sub">emuladores 240x240</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+                        </div>
+                        <span class="kpi-label">Gateway IoT URL</span>
+                    </div>
+                    <div class="kpi-value" style="font-size: 1.10rem; font-family: 'JetBrains Mono', monospace; word-break: break-all;">wss://bot.darkosync.com/ws/iot</div>
+                    <div class="kpi-trend">
+                        <span>SSL / WSS</span>
+                        <span class="kpi-trend-sub">Cloudflare Tunnel</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        </div>
+                        <span class="kpi-label">Protocolo de Transporte</span>
+                    </div>
+                    <div class="kpi-value" style="font-size: 1.30rem;">JSON + PCM 16k</div>
+                    <div class="kpi-trend">
+                        <span>DMA Duplex</span>
+                        <span class="kpi-trend-sub">Latencia ultrabaja &lt;150ms</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- GRID DE TARJETAS DE DISPOSITIVOS -->
+            <div class="table-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Dispositivos y Nodos en el Sistema</h2>
+                        <div class="card-subtext" style="margin-bottom: 0;">Lista en tiempo real de placas ESP32-S3 y terminales web conectados al broker WebSocket.</div>
+                    </div>
+                    <button class="btn-primary" onclick="switchTab('simulator')" style="padding: 8px 14px; font-size: 0.80rem;">
+                        ⚡ Abrir Consola Interactiva
+                    </button>
+                </div>
+                <div class="device-grid" id="devices-cards-container" style="margin-top: 18px;">
+                    <!-- Insertado dinámicamente por JS -->
+                </div>
+            </div>
+
+            <!-- ARQUITECTURA DE HARDWARE Y PINOUT -->
+            <div class="arch-card">
+                <div class="card-header">
+                    <h2 class="card-title">Especificación Técnica & Pinout Oficial ESP32-S3</h2>
+                    <span class="status-pill normal">Thin Client v2.0</span>
+                </div>
+                <p class="card-subtext">Configuración de hardware estándar DarkoSync para los tótems autónomos de venta.</p>
+                <div class="arch-grid">
+                    <div class="arch-item">
+                        <h4>🖥️ Pantalla IPS ST7789 (240x240)</h4>
+                        <ul>
+                            <li><strong>Interfaz:</strong> SPI a 40 MHz con DMA por hardware.</li>
+                            <li><strong>Pines:</strong> MOSI (GPIO 11), SCLK (GPIO 12), CS (GPIO 10), DC (GPIO 9), RST (GPIO 14), BL (GPIO 13).</li>
+                            <li><strong>Formato:</strong> Baseline JPEG RGB565 / RGB888.</li>
+                        </ul>
+                    </div>
+                    <div class="arch-item">
+                        <h4>🎙️ Micrófono I2S (INMP441)</h4>
+                        <ul>
+                            <li><strong>Interfaz:</strong> I2S RX (DMA Canal 0).</li>
+                            <li><strong>Pines:</strong> SCK/BCLK (GPIO 4), WS/LRCK (GPIO 5), SD (GPIO 6).</li>
+                            <li><strong>Muestreo:</strong> 16.000 Hz, 16-bit Mono Little-Endian.</li>
+                        </ul>
+                    </div>
+                    <div class="arch-item">
+                        <h4>🔊 Amplificador I2S (MAX98357A)</h4>
+                        <ul>
+                            <li><strong>Interfaz:</strong> I2S TX (DMA Canal 1).</li>
+                            <li><strong>Pines:</strong> BCLK (GPIO 15), LRC (GPIO 16), DIN (GPIO 7).</li>
+                            <li><strong>Potencia:</strong> 3.2W Clase D con filtro de corte.</li>
+                        </ul>
+                    </div>
+                    <div class="arch-item">
+                        <h4>📡 Red & Seguridad</h4>
+                        <ul>
+                            <li><strong>Conexión:</strong> Wi-Fi 2.4 GHz WPA2/WPA3.</li>
+                            <li><strong>Autenticación:</strong> sesión segura del dashboard o header <code>X-Device-Token</code>.</li>
+                            <li><strong>Keep-alive:</strong> Ping/Pong cada 15 segundos.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA 4: VENTAS & LIBRO DE ÓRDENES QR -->
+        <div id="view-sales" class="tab-content" style="display: none;">
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                        </div>
+                        <span class="kpi-label">Total Recaudado</span>
+                    </div>
+                    <div class="kpi-value" id="sales-kpi-total">Bs. 0,00</div>
+                    <div class="kpi-trend">
+                        <span>Confirmado</span>
+                        <span class="kpi-trend-sub">pagos en ecommerce_db</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        <span class="kpi-label">Órdenes Pagadas</span>
+                    </div>
+                    <div class="kpi-value" id="sales-kpi-paid">0</div>
+                    <div class="kpi-trend">
+                        <span>100% verificado</span>
+                        <span class="kpi-trend-sub">vía BNB QR Simple</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                        </div>
+                        <span class="kpi-label">Órdenes en Espera</span>
+                    </div>
+                    <div class="kpi-value" id="sales-kpi-pending">0</div>
+                    <div class="kpi-trend">
+                        <span style="color: var(--badge-warn-text);">Pendiente de pago</span>
+                        <span class="kpi-trend-sub">esperando webhook bancario</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        </div>
+                        <span class="kpi-label">Ticket Promedio</span>
+                    </div>
+                    <div class="kpi-value" id="sales-kpi-avg">Bs. 0.00</div>
+                    <div class="kpi-trend">
+                        <span>BNB QR Simple</span>
+                        <span class="kpi-trend-sub">por orden pagada</span>
+                    </div>
+                </div>
+            </section>
+
+            <div class="table-card">
+                <div class="table-toolbar">
+                    <div>
+                        <h2 class="card-title">Libro de Órdenes & Transacciones Reales</h2>
+                        <div class="card-subtext" style="margin-bottom: 0;">Registro histórico de las órdenes con comprobantes BNB QR y clientes de WhatsApp.</div>
+                    </div>
+                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <button class="chip-tag active" id="order-filter-all" onclick="setOrderFilter('all')">Todas</button>
+                            <button class="chip-tag" id="order-filter-paid" onclick="setOrderFilter('paid')">✔ Pagadas</button>
+                            <button class="chip-tag" id="order-filter-pending" onclick="setOrderFilter('pending')">⏳ Pendientes</button>
+                            <button class="chip-tag" id="order-filter-cancelled" onclick="setOrderFilter('cancelled')">❌ Canceladas</button>
+                        </div>
+                        <div class="search-input-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="sales-search-input" placeholder="Buscar por ID, UUID, cliente o voucher..." onkeyup="filterSalesTable()" />
+                        </div>
+                    </div>
+                </div>
+
+                <table class="darko-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">ID / UUID</th>
+                            <th>Fecha y Hora</th>
+                            <th>Cliente (WhatsApp / Tótem)</th>
+                            <th>Productos / Resumen</th>
+                            <th>Método & Comprobante</th>
+                            <th>Estado</th>
+                            <th style="text-align: right;">Total (Bs.)</th>
+                            <th style="text-align: center; min-width: 190px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sales-table-body">
+                        <!-- Llenado dinámico por JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- VISTA 5: CATÁLOGO DE PRODUCTOS & SINCRONIZACIÓN RAG -->
+        <div id="view-products" class="tab-content" style="display: none;">
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                        </div>
+                        <span class="kpi-label">Total en Catálogo</span>
+                    </div>
+                    <div class="kpi-value" id="prod-kpi-total">15</div>
+                    <div class="kpi-trend">
+                        <span>ecommerce_db</span>
+                        <span class="kpi-trend-sub">productos registrados</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                        </div>
+                        <span class="kpi-label">Sincronizados en RAG</span>
+                    </div>
+                    <div class="kpi-value" id="prod-kpi-rag">15/15</div>
+                    <div class="kpi-trend">
+                        <span>100% Vectorizados</span>
+                        <span class="kpi-trend-sub">bot_rag_db.product_embeddings</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                        </div>
+                        <span class="kpi-label">Imágenes Cloudinary</span>
+                    </div>
+                    <div class="kpi-value" id="prod-kpi-images">15</div>
+                    <div class="kpi-trend">
+                        <span>240x240 ST7789</span>
+                        <span class="kpi-trend-sub">Auto-crop & Banner</span>
+                    </div>
+                </div>
+
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-icon-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 12l-4-4-4 4M12 16V8"/></svg>
+                        </div>
+                        <span class="kpi-label">Sincronización RAG</span>
+                    </div>
+                    <div class="kpi-value" style="font-size: 1.30rem;">Automática</div>
+                    <div class="kpi-trend">
+                        <span>ProductObserver</span>
+                        <span class="kpi-trend-sub">SyncProductWithRAGJob</span>
+                    </div>
+                </div>
+            </section>
+
+            <div class="table-card">
+                <div class="table-toolbar">
+                    <div>
+                        <h2 class="card-title">Catálogo Completo & Base de Conocimiento</h2>
+                        <div class="card-subtext" style="margin-bottom: 0;">Productos disponibles para venta por voz, pantalla TFT ST7789 y consultas neuronales RAG.</div>
+                    </div>
+                    <div style="display: flex; gap: 12px; align-items: center;">
+                        <div class="search-input-wrap">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                            <input type="text" id="catalog-search-input" placeholder="Buscar por nombre, slug, categoría o marca..." onkeyup="filterCatalogTable()" />
+                        </div>
+                        <button class="btn btn-primary" onclick="openProductEditor('new')" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; font-weight: 700; white-space: nowrap; border-radius: 8px; cursor: pointer;">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            Nuevo Producto
+                        </button>
+                    </div>
+                </div>
+
+                <table class="darko-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 54px;">Foto</th>
+                            <th>Nombre & Marca</th>
+                            <th>Categoría</th>
+                            <th>Precio Base</th>
+                            <th>Variantes & Stock</th>
+                            <th>Base de Conocimiento RAG</th>
+                            <th style="text-align: center; min-width: 220px;">Acciones & Tótem</th>
+                        </tr>
+                    </thead>
+                    <tbody id="catalog-table-body">
+                        <!-- Llenado dinámico por JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- VISTA 6: EDITOR DEDICADO DE PRODUCTO & SINCRONIZACIÓN RAG -->
+        <div id="view-product-edit" class="tab-content" style="display: none;">
+            <!-- BARRA DE ACCIÓN Y BREADCRUMB SUPERIOR -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 14px;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <button type="button" class="btn btn-secondary" onclick="switchTab('products')" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; font-weight: 600; font-size: 0.85rem; border-radius: 8px; cursor: pointer;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                        Volver al Catálogo
+                    </button>
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--text-sub);">
+                        <span onclick="switchTab('products')" style="cursor: pointer; text-decoration: underline;">Catálogo</span>
+                        <span>/</span>
+                        <span id="editor-breadcrumb-label" style="color: var(--primary); font-weight: 700;">Editar Producto</span>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <button type="button" class="btn btn-secondary" onclick="switchTab('products')" style="padding: 9px 18px; font-size: 0.85rem;">Descartar</button>
+                    <button type="button" id="btn-save-product-top" class="btn btn-primary" onclick="document.getElementById('product-editor-form').requestSubmit()" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
+                        <span class="save-spinner" style="display: none;">⏳</span>
+                        <span class="save-btn-label">💾 Guardar Cambios & Sincronizar RAG</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- FORMULARIO DEL EDITOR DEDICADO -->
+            <form id="product-editor-form" onsubmit="handleProductEditorSubmit(event)">
+                <input type="hidden" id="prod-edit-id" value="" />
+
+                <div class="product-editor-grid">
+                    <!-- COLUMNA IZQUIERDA (65%): DATOS COMERCIALES Y MATRIZ DE VARIANTES -->
+                    <div style="display: flex; flex-direction: column; gap: 24px;">
+                        <!-- CARD 1: INFORMACIÓN GENERAL -->
+                        <div class="editor-card">
+                            <div class="editor-card-header">
+                                <div>
+                                    <div class="editor-card-title">
+                                        <span>📦</span>
+                                        <span>Información Comercial y Catálogo</span>
+                                    </div>
+                                    <div class="editor-card-desc">Atributos principales del producto almacenados en ecommerce_db.</div>
+                                </div>
+                                <span class="badge-rag-synced" id="editor-status-pill">Modo Edición</span>
+                            </div>
+
+                            <!-- NOMBRE Y SLUG -->
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label class="form-label">Nombre del Producto *</label>
+                                    <input type="text" id="prod-edit-nombre" class="form-input" placeholder="Ej: Funda Silicona Ultrafina" required oninput="handleEditorNameInput(this.value)" />
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Slug URL (Auto-generado / Permanente)</label>
+                                    <input type="text" id="prod-edit-slug" class="form-input" placeholder="ej: funda-silicona-ultrafina" style="font-family: 'JetBrains Mono', monospace;" />
+                                </div>
+                            </div>
+
+                            <!-- PRECIO, CATEGORÍA, MARCA -->
+                            <div class="form-row-3">
+                                <div class="form-group">
+                                    <label class="form-label">Precio Base (Bs.) *</label>
+                                    <input type="number" step="0.01" id="prod-edit-precio" class="form-input" placeholder="120.00" required style="font-weight: 700; color: var(--primary);" />
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Categoría</label>
+                                    <input type="text" id="prod-edit-categoria" class="form-input" placeholder="Fundas, Protectores..." value="General" />
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Marca</label>
+                                    <input type="text" id="prod-edit-marca" class="form-input" placeholder="Spigen, Apple..." />
+                                </div>
+                            </div>
+
+                            <!-- DESCRIPCIÓN RAG -->
+                            <div class="form-group">
+                                <label class="form-label" style="display: flex; justify-content: space-between;">
+                                    <span>Descripción Comercial & Base de Conocimiento RAG</span>
+                                    <span style="font-size: 0.72rem; color: var(--primary);">Semántica para Voz y Chat</span>
+                                </label>
+                                <textarea id="prod-edit-descripcion" class="form-textarea" rows="4" placeholder="Describe a fondo características, compatibilidad, materiales y ventajas persuasivas que usará el bot de IA..." style="line-height: 1.5; font-size: 0.88rem;"></textarea>
+                                <div style="font-size: 0.75rem; color: var(--text-sub);">
+                                    💡 <em>Esta descripción es el contexto directo que el motor de embeddings analiza para responder dudas de clientes y realizar ventas cruzadas (cross-selling).</em>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CARD 2: MATRIZ DE VARIANTES Y STOCK -->
+                        <div class="editor-card">
+                            <div class="editor-card-header">
+                                <div>
+                                    <div class="editor-card-title">
+                                        <span>🧬</span>
+                                        <span>Matriz de Variantes & Control de Stock</span>
+                                    </div>
+                                    <div class="editor-card-desc">Gestiona combinaciones de tallas, colores o modelos con su respectivo inventario.</div>
+                                </div>
+                                <button type="button" id="btn-add-variant-edit" class="btn btn-secondary" onclick="addEditorVariantRow()" style="display: none; padding: 6px 14px; font-size: 0.80rem;">
+                                    + Agregar Variante
+                                </button>
+                            </div>
+
+                            <div>
+                                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.90rem; font-weight: 700; color: #ffffff; margin-bottom: 14px;">
+                                    <input type="checkbox" id="prod-edit-has-variants" onchange="toggleEditorVariantsSection(this.checked)" style="accent-color: var(--primary); width: 18px; height: 18px;" />
+                                    Este producto cuenta con múltiples variantes (Tallas, Colores, Modelos)
+                                </label>
+
+                                <div id="variants-edit-section-wrap" class="variant-box" style="display: none;">
+                                    <div style="font-size: 0.78rem; color: var(--text-sub); display: flex; justify-content: space-between; align-items: center;">
+                                        <span>Define el inventario específico por variante. El precio de variante sobrescribe el base si se especifica.</span>
+                                        <span id="variants-count-badge" style="font-family: 'JetBrains Mono', monospace; color: var(--primary);">0 variantes</span>
+                                    </div>
+                                    <div id="variants-edit-list" style="display: flex; flex-direction: column; gap: 10px;">
+                                        <!-- Filas de variantes dinámicas -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- COLUMNA DERECHA (35%): FOTO OFICIAL CLOUDINARY Y BASE DE CONOCIMIENTO RAG -->
+                    <div style="display: flex; flex-direction: column; gap: 24px;">
+                        <!-- CARD 3: FOTOGRAFÍA CLOUDINARY (ST7789 TFT) -->
+                        <div class="editor-card">
+                            <div class="editor-card-header">
+                                <div>
+                                    <div class="editor-card-title">
+                                        <span>🖥️</span>
+                                        <span>Pantalla ST7789 & Cloudinary</span>
+                                    </div>
+                                    <div class="editor-card-desc">Resolución nativa 240×240 px para el tótem "El Bicho".</div>
+                                </div>
+                            </div>
+
+                            <!-- PREVIEW REAL ST7789 -->
+                            <div class="st7789-preview-box">
+                                <img id="prod-edit-img-preview" src="/iot/product-image/catalogo-general" alt="Preview ST7789" />
+                                <div class="st7789-screen-tag">ST7789 240x240</div>
+                            </div>
+
+                            <div style="display: flex; flex-direction: column; gap: 12px;">
+                                <div style="display: flex; gap: 10px; align-items: center;">
+                                    <input type="file" id="prod-edit-file-input" accept="image/*" style="display: none;" onchange="uploadEditorImageToCloudinary(this)" />
+                                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('prod-edit-file-input').click()" style="padding: 8px 14px; font-size: 0.82rem; flex: 1; justify-content: center;">
+                                        ☁️ Subir Foto a Cloudinary
+                                    </button>
+                                    <button type="button" class="btn btn-table-action" onclick="testCurrentEditorProductOnTotem()" title="Proyectar de inmediato en el tótem" style="padding: 8px 12px; font-size: 0.82rem;">
+                                        🖥️ Probar en Tótem
+                                    </button>
+                                </div>
+                                <span id="prod-edit-upload-status" style="font-size: 0.75rem; color: var(--text-sub); text-align: center;">Preset unsigned: gymcontrol_unsigned</span>
+
+                                <div class="form-group">
+                                    <label class="form-label" style="font-size: 0.75rem;">URL de Imagen Directa (Cloudinary CDN)</label>
+                                    <input type="url" id="prod-edit-image-url" class="form-input" placeholder="https://res.cloudinary.com/dikmdnsxy/..." style="font-size: 0.78rem; font-family: 'JetBrains Mono', monospace;" oninput="document.getElementById('prod-edit-img-preview').src = this.value || '/iot/product-image/catalogo-general'" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CARD 4: BASE DE CONOCIMIENTO RAG -->
+                        <div class="editor-card">
+                            <div class="editor-card-header">
+                                <div>
+                                    <div class="editor-card-title">
+                                        <span>🧠</span>
+                                        <span>Vectores & RAG Triple Candado</span>
+                                    </div>
+                                    <div class="editor-card-desc">Indexación semántica en bot_rag_db.product_embeddings.</div>
+                                </div>
+                            </div>
+
+                            <div style="display: flex; flex-direction: column; gap: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; background: #06090d; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
+                                    <span style="font-size: 0.80rem; color: var(--text-muted);">Estado Semántico:</span>
+                                    <span id="prod-edit-rag-badge" class="badge-rag-synced">✔ Vectorizado</span>
+                                </div>
+
+                                <div style="font-size: 0.78rem; color: var(--text-sub); line-height: 1.45;">
+                                    <strong>Modelo:</strong> <code style="color: var(--primary);">paraphrase-multilingual-MiniLM-L12-v2</code><br>
+                                    <strong>Dimensiones:</strong> 384 flotantes (Index HNSW pgvector)<br>
+                                    <strong>Sincronización:</strong> Automática con cada guardado.
+                                </div>
+
+                                <button type="button" id="btn-sync-rag-editor" class="btn btn-secondary" onclick="syncEditorProductRAG()" style="padding: 8px 14px; font-size: 0.80rem; justify-content: center;">
+                                    🔄 Forzar Sincronización RAG Ahora
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ACCIÓN FINAL ABAJO -->
+                        <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 6px;">
+                            <button type="button" class="btn btn-secondary" onclick="switchTab('products')" style="padding: 10px 18px; font-size: 0.88rem;">Cancelar</button>
+                            <button type="submit" id="btn-save-product-bottom" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; font-weight: 700; font-size: 0.88rem; cursor: pointer;">
+                                <span class="save-spinner" style="display: none;">⏳</span>
+                                <span class="save-btn-label">Guardar Producto & Sincronizar RAG</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <!-- MODAL DETALLE DE ORDEN & CLIENTE WHATSAPP -->
+        <div id="order-detail-modal" class="modal-backdrop">
+            <div class="modal-card" style="max-width: 740px;">
+                <div class="modal-header">
+                    <div class="modal-title">
+                        <span>🧾</span>
+                        <span id="detail-modal-title">Detalle de Orden #</span>
+                    </div>
+                    <button type="button" class="modal-close-btn" onclick="closeOrderDetailModal()">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <div class="modal-body" id="detail-modal-body" style="gap: 16px;">
+                    <!-- Llenado dinámico por JS -->
+                </div>
+                <div class="modal-footer" id="detail-modal-footer">
+                    <!-- Botones de acción dinámicos -->
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL PREVISUALIZACIÓN QR BANCARIO BNB -->
+        <div id="order-qr-modal" class="modal-backdrop">
+            <div class="modal-card" style="max-width: 440px; text-align: center;">
+                <div class="modal-header">
+                    <div class="modal-title">
+                        <span>💳</span>
+                        <span id="qr-modal-title">Código QR BNB Simple</span>
+                    </div>
+                    <button type="button" class="modal-close-btn" onclick="closeOrderQrModal()">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <div class="modal-body" style="align-items: center; gap: 14px; padding: 24px;">
+                    <div style="background: #ffffff; padding: 12px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
+                        <img id="qr-modal-img" src="" alt="QR BNB" style="width: 240px; height: 240px; display: block; object-fit: contain;" />
+                    </div>
+                    <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);" id="qr-modal-amount">Bs. 0.00</div>
+                    <div style="font-size: 0.76rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;" id="qr-modal-ref">Ref: ...</div>
+                    <div id="qr-modal-badge" style="margin-top: 4px;"></div>
+                </div>
+                <div class="modal-footer" style="justify-content: center; gap: 10px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeOrderQrModal()">Cerrar</button>
+                    <button type="button" class="btn btn-primary" id="btn-project-qr-totem" onclick="projectActiveQrOnTotem()">
+                        🖥️ Proyectar en Tótem
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- VISTA 6: AUDITORÍA & ALERTAS OPERATIVAS -->
+        <div id="view-alerts" class="tab-content" style="display: none;">
+            <div class="table-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Centro de Alertas & Auditoría de Operaciones</h2>
+                        <div class="card-subtext" style="margin-bottom: 0;">Historial de eventos de hardware, conectividad, transacciones y sincronización vectorial.</div>
+                    </div>
+                    <span class="status-pill normal" id="alerts-count-pill">2 Eventos</span>
+                </div>
+
+                <div class="alerts-list" id="full-alerts-list" style="margin-top: 18px;">
+                    <!-- Llenado dinámico por JS -->
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- SCRIPT UNIFICADO: MÉTRICAS, WEBSOCKET, AUDIO PCM Y SIMULADOR -->
+    <script src="/static/js/dashboard.js" defer></script>
+
+    <!-- TOAST NOTIFICATION FLOATING CONTAINER -->
+    <div id="toast-notification" class="toast-box" role="status" aria-live="polite" aria-atomic="true">
+        <span id="toast-icon" style="font-size: 1.2rem;">✅</span>
+        <span id="toast-msg">Notificación</span>
+    </div>
+</body>
+</html>

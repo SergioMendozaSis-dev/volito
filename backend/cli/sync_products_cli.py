@@ -1,4 +1,5 @@
 import asyncio
+import json
 import sys
 import os
 import typer
@@ -27,7 +28,7 @@ async def _sync_products_task(limit: int = None, category: str = None, dry_run: 
 
     try:
         # 1. Consultar productos de ecommerce_db
-        query = "SELECT id, nombre, slug, marca, categoria, descripcion, attributes FROM products"
+        query = "SELECT id, nombre, slug, marca, categoria, descripcion, precio, attributes FROM products"
         params = []
         conditions = []
 
@@ -45,6 +46,21 @@ async def _sync_products_task(limit: int = None, category: str = None, dry_run: 
 
         async with db.ecommerce_pool.acquire() as conn:
             products = await conn.fetch(query, *params)
+
+            product_ids = [product["id"] for product in products]
+            variants = await conn.fetch(
+                """
+                SELECT product_id, sku, price, stock, variant_attributes
+                FROM product_variants
+                WHERE product_id = ANY($1::BIGINT[])
+                ORDER BY product_id, id
+                """,
+                product_ids,
+            ) if product_ids else []
+
+        variants_by_product = {}
+        for variant in variants:
+            variants_by_product.setdefault(variant["product_id"], []).append(variant)
 
         total_prods = len(products)
         if total_prods == 0:
@@ -74,7 +90,39 @@ async def _sync_products_task(limit: int = None, category: str = None, dry_run: 
                 desc = prod['descripcion'] or ''
                 attrs = prod['attributes'] or ''
 
-                text_to_vectorize = f"Producto: {nombre} | Marca: {marca} | Categoria: {cat} | Descripcion: {desc} | Atributos: {attrs}"
+                if isinstance(attrs, str):
+                    try:
+                        attrs = json.loads(attrs)
+                    except json.JSONDecodeError:
+                        pass
+
+                variant_descriptions = []
+                for variant in variants_by_product.get(prod_id, []):
+                    variant_attrs = variant["variant_attributes"] or {}
+                    if isinstance(variant_attrs, str):
+                        try:
+                            variant_attrs = json.loads(variant_attrs)
+                        except json.JSONDecodeError:
+                            variant_attrs = {}
+
+                    if isinstance(variant_attrs, dict):
+                        variant_label = ", ".join(
+                            f"{key}: {value}" for key, value in variant_attrs.items()
+                        )
+                    else:
+                        variant_label = str(variant_attrs)
+
+                    variant_price = variant["price"] or prod["precio"]
+                    variant_descriptions.append(
+                        f"{variant_label or variant['sku']} | precio: Bs {variant_price} | stock: {variant['stock']}"
+                    )
+
+                variants_text = "; ".join(variant_descriptions) or "Sin variantes específicas"
+                text_to_vectorize = (
+                    f"Producto: {nombre} | Marca: {marca} | Categoria: {cat} | "
+                    f"Precio base: Bs {prod['precio']} | Descripcion: {desc} | "
+                    f"Atributos: {attrs} | Variantes y disponibilidad: {variants_text}"
+                )
 
                 if dry_run:
                     progress.update(task, advance=1, description=f"[yellow][DRY RUN] {nombre[:30]}...")

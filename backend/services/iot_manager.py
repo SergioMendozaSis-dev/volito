@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import math
+import secrets
 import uuid
 from array import array
 from typing import Dict
@@ -9,6 +10,7 @@ from fastapi import Request, WebSocket
 from core.config import settings
 
 logger = logging.getLogger(__name__)
+MAX_AUDIO_BUFFER_BYTES = 1024 * 1024
 
 
 class IoTConnectionManager:
@@ -35,25 +37,29 @@ class IoTConnectionManager:
 
     def validate_token(self, websocket: WebSocket) -> bool:
         """
-        Valida el token del dispositivo desde el header X-Device-Token o query params token/key.
+        Valida el token del dispositivo únicamente desde headers para evitar filtrarlo en URLs y logs.
         """
-        header_token = websocket.headers.get("x-device-token") or websocket.headers.get("X-Device-Token")
-        query_token = websocket.query_params.get("token") or websocket.query_params.get("key")
-        provided_token = header_token or query_token
-        valid_tokens = {settings.IOT_DEVICE_TOKEN, "volobot-secret-2026", "iot_mock_secret_token_12345", "darkosync-token-2026"}
-        valid_tokens.discard("")
-        return bool(provided_token and provided_token in valid_tokens)
+        header_token = websocket.headers.get("x-device-token") or websocket.headers.get("x-iot-token")
+        provided_token = header_token
+        expected_token = settings.IOT_DEVICE_TOKEN
+        return bool(
+            provided_token
+            and provided_token.isascii()
+            and secrets.compare_digest(provided_token.encode("ascii"), expected_token.encode("ascii"))
+        )
 
     def validate_request_token(self, request: Request) -> bool:
         """
-        Valida el token del dispositivo en peticiones HTTP desde header X-Device-Token o query params token/key.
+        Valida el token del dispositivo en el header X-Device-Token o X-IoT-Token.
         """
-        header_token = request.headers.get("x-device-token") or request.headers.get("X-Device-Token")
-        query_token = request.query_params.get("token") or request.query_params.get("key")
-        provided_token = header_token or query_token
-        valid_tokens = {settings.IOT_DEVICE_TOKEN, "volobot-secret-2026", "iot_mock_secret_token_12345", "darkosync-token-2026"}
-        valid_tokens.discard("")
-        return bool(provided_token and provided_token in valid_tokens)
+        header_token = request.headers.get("x-device-token") or request.headers.get("x-iot-token")
+        provided_token = header_token
+        expected_token = settings.IOT_DEVICE_TOKEN
+        return bool(
+            provided_token
+            and provided_token.isascii()
+            and secrets.compare_digest(provided_token.encode("ascii"), expected_token.encode("ascii"))
+        )
 
     async def connect(self, websocket: WebSocket) -> str:
         """
@@ -196,13 +202,17 @@ class IoTConnectionManager:
             },
         ]
 
-    def append_audio(self, client_id: str, data: bytes) -> None:
+    def append_audio(self, client_id: str, data: bytes) -> bool:
         """
         Agrega un fragmento binario PCM al buffer de audio del cliente.
         """
         if client_id not in self.audio_buffers:
             self.audio_buffers[client_id] = bytearray()
+        if len(self.audio_buffers[client_id]) + len(data) > MAX_AUDIO_BUFFER_BYTES:
+            self.audio_buffers[client_id] = bytearray()
+            return False
         self.audio_buffers[client_id].extend(data)
+        return True
 
     def clear_audio(self, client_id: str) -> bytes:
         """

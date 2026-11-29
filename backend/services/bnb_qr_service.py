@@ -284,57 +284,24 @@ class BnbQrService:
     @classmethod
     async def ensure_table_schema(cls, conn) -> None:
         """
-        Garantiza que la tabla ecommerce_db.bnb_qr_payments exista con todas las columnas
-        requeridas tanto por Laravel QrBnb como por FastAPI IoT Gateway.
+        Verifica que las migraciones hayan creado la tabla antes de usarla.
+        El rol runtime no tiene permisos DDL; los cambios de esquema los aplica el bootstrap de PostgreSQL.
         """
         if cls._schema_ensured:
             return
 
+        table_exists = await conn.fetchval("SELECT to_regclass('public.bnb_qr_payments') IS NOT NULL")
+        if not table_exists:
+            raise RuntimeError("Falta la migración de bnb_qr_payments; reinicia el bootstrap de base de datos")
         await conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS bnb_qr_payments (
-                id BIGSERIAL PRIMARY KEY,
-                code VARCHAR(100) UNIQUE,
-                qr_id VARCHAR(100),
-                external_qr_id VARCHAR(100),
-                reference_id VARCHAR(100),
-                amount NUMERIC(12, 2) NOT NULL DEFAULT 1.00,
-                currency VARCHAR(10) NOT NULL DEFAULT 'BOB',
-                gloss VARCHAR(100) NOT NULL,
-                url TEXT,
-                qr_image_base64 TEXT,
-                status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
-                voucher_id VARCHAR(100),
-                origin_name VARCHAR(255),
-                source_bank_id VARCHAR(50),
-                metadata JSONB,
-                bnb_blob TEXT,
-                expiration_date TIMESTAMP,
-                payment_date TIMESTAMP,
-                paid_at TIMESTAMP,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-            """
+            INSERT INTO migrations (migration, batch)
+            SELECT $1, COALESCE(MAX(batch), 0) + 1
+            FROM migrations
+            ON CONFLICT (migration) DO NOTHING
+            """,
+            "2026_09_10_000001_create_bnb_qr_payments_table",
         )
-        await conn.execute("ALTER TABLE bnb_qr_payments ADD COLUMN IF NOT EXISTS qr_id VARCHAR(100)")
-        await conn.execute("ALTER TABLE bnb_qr_payments ADD COLUMN IF NOT EXISTS qr_image_base64 TEXT")
-        await conn.execute("ALTER TABLE bnb_qr_payments ADD COLUMN IF NOT EXISTS paid_at TIMESTAMP")
-        await conn.execute("ALTER TABLE bnb_qr_payments ALTER COLUMN status TYPE VARCHAR(30)")
-        # Destructive constraint dropping removed for safety and data integrity
-        try:
-            await conn.execute(
-                """
-                INSERT INTO migrations (migration, batch)
-                SELECT '2026_09_10_000001_create_bnb_qr_payments_table', COALESCE(MAX(batch), 0) + 1
-                FROM migrations
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM migrations WHERE migration = '2026_09_10_000001_create_bnb_qr_payments_table'
-                )
-                """
-            )
-        except Exception:
-            pass
         cls._schema_ensured = True
 
     @classmethod

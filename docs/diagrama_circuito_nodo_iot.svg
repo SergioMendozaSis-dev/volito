@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1120" viewBox="0 0 1800 1120" role="img" aria-labelledby="t d">
+<title id="t">Vista de montaje estilo Fritzing del nodo IoT VoloBot</title>
+<desc id="d">Montaje superior con un ESP32 DevKit, dos protoboards unidas, pantalla ST7789, micrófono INMP441 y pulsador; cables de colores para las conexiones documentadas.</desc>
+<defs>
+  <pattern id="holes" width="22" height="18" patternUnits="userSpaceOnUse">
+    <circle cx="5" cy="9" r="2.8" fill="#aeb9c0"/><circle cx="5" cy="9" r="1.25" fill="#f9fbfc"/>
+    <circle cx="17" cy="9" r="2.8" fill="#aeb9c0"/><circle cx="17" cy="9" r="1.25" fill="#f9fbfc"/>
+  </pattern>
+  <pattern id="rails" width="18" height="18" patternUnits="userSpaceOnUse">
+    <circle cx="9" cy="9" r="2.5" fill="#aeb9c0"/><circle cx="9" cy="9" r="1.1" fill="#fff"/>
+  </pattern>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="5" stdDeviation="5" flood-color="#24323a" flood-opacity=".22"/></filter>
+  <style>
+    text{font-family:Arial,Helvetica,sans-serif;fill:#26343c}
+    .label{font-size:14px;font-weight:bold}.tiny{font-size:11px}.note{font-size:13px;fill:#58676f}
+    .wire{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:5}
+  </style>
+</defs>
+<rect width="1800" height="1120" fill="#fff"/>
+<rect width="1800" height="14" fill="#24282d"/>
+<text x="58" y="65" font-size="30" font-weight="bold">VoloBot · vista de montaje del nodo IoT</text>
+<text x="60" y="94" font-size="15" fill="#697780">ESP32 DevKit · micrófono INMP441 · TFT ST7789 · botón Push-to-Talk</text>
+<text x="1730" y="66" text-anchor="end" font-size="13" fill="#68767e">VISTA SUPERIOR · ESTILO BREADBOARD</text>
+
+<!-- ESP32 DevKit, representación superior -->
+<g filter="url(#shadow)">
+  <rect x="130" y="240" width="300" height="610" rx="24" fill="#16839a" stroke="#075268" stroke-width="4"/>
+  <rect x="207" y="275" width="147" height="52" rx="7" fill="#cbd3d7" stroke="#74838a" stroke-width="3"/>
+  <rect x="243" y="289" width="76" height="25" rx="5" fill="#8c989d"/>
+  <text x="280" y="350" text-anchor="middle" font-size="13" font-weight="bold" fill="#e6f4f7">ESP32 DEVKIT</text>
+  <rect x="223" y="389" width="113" height="116" rx="8" fill="#1e2930" stroke="#091218" stroke-width="3"/>
+  <text x="280" y="443" text-anchor="middle" font-size="15" font-weight="bold" fill="#dbe4e8">ESP32</text>
+  <text x="280" y="465" text-anchor="middle" font-size="11" fill="#aab8bf">Wi-Fi · MicroPython</text>
+  <rect x="246" y="551" width="69" height="73" rx="4" fill="#d6dadd" stroke="#818c91" stroke-width="2"/>
+  <text x="280" y="582" text-anchor="middle" font-size="10" font-weight="bold">ANTENA</text>
+  <circle cx="411" cy="293" r="7" fill="#dc4940" stroke="#6e2f2b"/><text x="398" y="297" text-anchor="end" font-size="11" font-weight="bold" fill="#fff">3V3</text>
+  <circle cx="411" cy="325" r="7" fill="#222" stroke="#090909"/><text x="398" y="329" text-anchor="end" font-size="11" font-weight="bold" fill="#fff">GND</text>
+  <!-- Header izquierdo -->
+  <g fill="#d7b667" stroke="#6e5b2c" stroke-width="1">
+    <circle cx="149" cy="365" r="7"/><circle cx="149" cy="392" r="7"/><circle cx="149" cy="419" r="7"/>
+    <circle cx="149" cy="446" r="7"/><circle cx="149" cy="473" r="7"/><circle cx="149" cy="500" r="7"/>
+    <circle cx="149" cy="527" r="7"/><circle cx="149" cy="554" r="7"/><circle cx="149" cy="581" r="7"/>
+    <circle cx="149" cy="608" r="7"/><circle cx="149" cy="635" r="7"/><circle cx="149" cy="662" r="7"/>
+    <circle cx="149" cy="689" r="7"/><circle cx="149" cy="716" r="7"/><circle cx="149" cy="743" r="7"/>
+    <circle cx="411" cy="365" r="7"/><circle cx="411" cy="392" r="7"/><circle cx="411" cy="419" r="7"/>
+    <circle cx="411" cy="446" r="7"/><circle cx="411" cy="473" r="7"/><circle cx="411" cy="500" r="7"/>
+    <circle cx="411" cy="527" r="7"/><circle cx="411" cy="554" r="7"/><circle cx="411" cy="581" r="7"/>
+    <circle cx="411" cy="608" r="7"/><circle cx="411" cy="635" r="7"/><circle cx="411" cy="662" r="7"/>
+    <circle cx="411" cy="689" r="7"/><circle cx="411" cy="716" r="7"/><circle cx="411" cy="743" r="7"/>
+  </g>
+  <rect x="230" y="827" width="100" height="22" rx="7" fill="#bcc7cb" stroke="#647178" stroke-width="2"/>
+  <text x="280" y="843" text-anchor="middle" font-size="10" font-weight="bold">USB</text>
+</g>
+
+<!-- Pines usados impresos al borde de la placa -->
+<g font-size="11" font-weight="bold" fill="#fff">
+  <text x="398" y="372" text-anchor="end">GPIO32</text>
+  <text x="398" y="399" text-anchor="end">GPIO25</text>
+  <text x="398" y="426" text-anchor="end">GPIO33</text>
+  <text x="398" y="507" text-anchor="end">GPIO18</text>
+  <text x="398" y="534" text-anchor="end">GPIO23</text>
+  <text x="398" y="561" text-anchor="end">GPIO21</text>
+  <text x="398" y="588" text-anchor="end">GPIO27</text>
+  <text x="398" y="642" text-anchor="end">GPIO13</text>
+</g>
+
+<!-- Dos protoboards unidas, con filas de contactos -->
+<g filter="url(#shadow)">
+  <rect x="880" y="125" width="520" height="420" rx="16" fill="#f7f8f7" stroke="#aab4b9" stroke-width="3"/>
+  <rect x="880" y="575" width="520" height="420" rx="16" fill="#f7f8f7" stroke="#aab4b9" stroke-width="3"/>
+</g>
+<!-- contactos -->
+<rect x="938" y="175" width="400" height="322" fill="url(#holes)"/>
+<rect x="938" y="625" width="400" height="322" fill="url(#holes)"/>
+<!-- canal central longitudinal -->
+<rect x="1100" y="175" width="42" height="322" fill="#e8ebeb"/>
+<rect x="1100" y="625" width="42" height="322" fill="#e8ebeb"/>
+<line x1="1121" y1="175" x2="1121" y2="497" stroke="#c5cccf" stroke-width="2" stroke-dasharray="5 7"/>
+<line x1="1121" y1="625" x2="1121" y2="947" stroke="#c5cccf" stroke-width="2" stroke-dasharray="5 7"/>
+<!-- raíles laterales -->
+<rect x="894" y="165" width="16" height="330" rx="7" fill="#fff0ef" stroke="#dfb8b4"/><rect x="894" y="165" width="16" height="330" rx="7" fill="url(#rails)"/><rect x="916" y="165" width="16" height="330" rx="7" fill="#eef4fb" stroke="#c9d8e8"/><rect x="916" y="165" width="16" height="330" rx="7" fill="url(#rails)"/>
+<rect x="1340" y="165" width="16" height="330" rx="7" fill="#fff0ef" stroke="#dfb8b4"/><rect x="1340" y="165" width="16" height="330" rx="7" fill="url(#rails)"/><rect x="1362" y="165" width="16" height="330" rx="7" fill="#eef4fb" stroke="#c9d8e8"/><rect x="1362" y="165" width="16" height="330" rx="7" fill="url(#rails)"/>
+<rect x="894" y="615" width="16" height="330" rx="7" fill="#fff0ef" stroke="#dfb8b4"/><rect x="894" y="615" width="16" height="330" rx="7" fill="url(#rails)"/><rect x="916" y="615" width="16" height="330" rx="7" fill="#eef4fb" stroke="#c9d8e8"/><rect x="916" y="615" width="16" height="330" rx="7" fill="url(#rails)"/>
+<rect x="1340" y="615" width="16" height="330" rx="7" fill="#fff0ef" stroke="#dfb8b4"/><rect x="1340" y="615" width="16" height="330" rx="7" fill="url(#rails)"/><rect x="1362" y="615" width="16" height="330" rx="7" fill="#eef4fb" stroke="#c9d8e8"/><rect x="1362" y="615" width="16" height="330" rx="7" fill="url(#rails)"/>
+<text x="895" y="151" font-size="12" font-weight="bold" fill="#6c7880">PROTOBOARD 1 · ~400 PUNTOS</text>
+<text x="895" y="601" font-size="12" font-weight="bold" fill="#6c7880">PROTOBOARD 2 · ~400 PUNTOS</text>
+<text x="895" y="185" font-size="9" font-weight="bold" fill="#c44840">+</text><text x="917" y="185" font-size="9" font-weight="bold" fill="#486c94">−</text><text x="1341" y="185" font-size="9" font-weight="bold" fill="#c44840">+</text><text x="1363" y="185" font-size="9" font-weight="bold" fill="#486c94">−</text>
+<text x="895" y="635" font-size="9" font-weight="bold" fill="#c44840">+</text><text x="917" y="635" font-size="9" font-weight="bold" fill="#486c94">−</text><text x="1341" y="635" font-size="9" font-weight="bold" fill="#c44840">+</text><text x="1363" y="635" font-size="9" font-weight="bold" fill="#486c94">−</text>
+
+
+
+<!-- Cables de señal: salen del ESP32 hacia los módulos -->
+<path d="M418 372 H535 V346 H1026" class="wire" stroke="#397fc4"/>
+<path d="M418 399 H560 V370 H1026" class="wire" stroke="#e2942e"/>
+<path d="M418 426 H585 V394 H1026" class="wire" stroke="#36a16d"/>
+<path d="M418 507 H610 V787 H1030" class="wire" stroke="#e2b52e"/>
+<path d="M418 534 H635 V813 H1030" class="wire" stroke="#d64fbc"/>
+<path d="M418 561 H660 V839 H1030" class="wire" stroke="#45aeb7"/>
+<path d="M418 588 H685 V865 H1030" class="wire" stroke="#9c66c4"/>
+<path d="M418 642 H710 V680 H1237" class="wire" stroke="#b66a3c"/>
+
+<!-- INMP441 montado sobre protoboard 1 -->
+<g filter="url(#shadow)">
+  <rect x="1026" y="245" width="178" height="176" rx="12" fill="#20292e" stroke="#11181b" stroke-width="3"/>
+  <circle cx="1115" cy="317" r="46" fill="#c8ced0" stroke="#889398" stroke-width="4"/>
+  <circle cx="1115" cy="317" r="29" fill="#9da8ad"/><circle cx="1115" cy="317" r="13" fill="#758187"/>
+  <text x="1115" y="388" text-anchor="middle" font-size="14" font-weight="bold" fill="#f5f7f8">INMP441</text>
+  <text x="1115" y="405" text-anchor="middle" font-size="10" fill="#cbd5da">MICRÓFONO I2S</text>
+</g>
+<!-- Pines y cables del INMP441 -->
+<g fill="#d9b85e" stroke="#725d25" stroke-width="1.5">
+  <circle cx="1026" cy="274" r="7"/><circle cx="1026" cy="298" r="7"/><circle cx="1026" cy="322" r="7"/>
+  <circle cx="1026" cy="346" r="7"/><circle cx="1026" cy="370" r="7"/><circle cx="1026" cy="394" r="7"/>
+</g>
+<g font-size="10" font-weight="bold">
+  <text x="1218" y="278">VDD → 3V3</text>
+  <text x="1218" y="302">GND</text>
+  <text x="1218" y="326">L/R → GND</text>
+  <text x="1218" y="350">SCK / BCLK · GPIO32</text>
+  <text x="1218" y="374">WS / LRCLK · GPIO25</text>
+  <text x="1218" y="398">SD / DOUT · GPIO33</text>
+</g>
+<path d="M902 274 H1026" class="wire" stroke="#e33d35"/>
+<path d="M924 298 H1026" class="wire" stroke="#30363b"/>
+<path d="M924 322 H1026" class="wire" stroke="#30363b"/>
+
+<!-- Display ST7789 montado en protoboard 2 -->
+<g filter="url(#shadow)">
+  <rect x="1030" y="700" width="220" height="236" rx="13" fill="#1e272d" stroke="#10171b" stroke-width="3"/>
+  <rect x="1050" y="718" width="180" height="180" rx="7" fill="#143f52" stroke="#7ca6ae" stroke-width="4"/>
+  <rect x="1062" y="730" width="156" height="156" rx="3" fill="#123444"/>
+  <circle cx="1100" cy="778" r="13" fill="#e9f3ed"/><circle cx="1180" cy="778" r="13" fill="#e9f3ed"/>
+  <path d="M1092 824 Q1140 860 1188 824" fill="none" stroke="#8bdbb8" stroke-width="6" stroke-linecap="round"/>
+  <text x="1140" y="919" text-anchor="middle" font-size="11" font-weight="bold" fill="#e8f0f2">ST7789 · TFT 240×240</text>
+</g>
+<!-- Conector de siete pines de la pantalla; las etiquetas quedan fuera del módulo -->
+<g fill="#d9b85e" stroke="#725d25" stroke-width="1.5">
+  <circle cx="1030" cy="735" r="7"/><circle cx="1030" cy="761" r="7"/><circle cx="1030" cy="787" r="7"/>
+  <circle cx="1030" cy="813" r="7"/><circle cx="1030" cy="839" r="7"/><circle cx="1030" cy="865" r="7"/><circle cx="1030" cy="891" r="7"/>
+</g>
+<g font-size="10" font-weight="bold">
+  <text x="1262" y="739">GND</text>
+  <text x="1262" y="765">VCC → 3V3</text>
+  <text x="1262" y="791">SCL / SCK · GPIO18</text>
+  <text x="1262" y="817">SDA / MOSI · GPIO23</text>
+  <text x="1262" y="843">RES · GPIO21</text>
+  <text x="1262" y="869">DC · GPIO27</text>
+  <text x="1262" y="895">BLK → 3V3</text>
+</g>
+
+<!-- Pulsador en la segunda protoboard -->
+<g filter="url(#shadow)">
+  <rect x="1237" y="629" width="112" height="92" rx="13" fill="#e5e9eb" stroke="#a0aaaf" stroke-width="3"/>
+  <rect x="1267" y="645" width="52" height="54" rx="16" fill="#d84a3d" stroke="#9b2e27" stroke-width="3"/>
+  <ellipse cx="1293" cy="652" rx="22" ry="9" fill="#ef7468"/>
+</g>
+<circle cx="1237" cy="680" r="7" fill="#d9b85e" stroke="#725d25" stroke-width="1.5"/>
+<circle cx="1349" cy="680" r="7" fill="#d9b85e" stroke="#725d25" stroke-width="1.5"/>
+<text x="1293" y="621" text-anchor="middle" font-size="12" font-weight="bold">BOTÓN PTT</text>
+<text x="1225" y="672" text-anchor="end" font-size="10" font-weight="bold">GPIO13</text>
+<text x="1360" y="684" font-size="10" font-weight="bold">GND</text>
+<path d="M1349 680 H1370" class="wire" stroke="#30363b"/>
+
+<!-- Alimentación: ESP32 a rieles de ambas protoboards -->
+<path d="M418 293 H470 V112 H860 V160 H902" class="wire" stroke="#e33d35"/>
+<path d="M418 325 H495 V105 H842 V188 H924" class="wire" stroke="#30363b"/>
+<!-- conexión de rieles superior/inferior entre las protoboards -->
+<path d="M902 495 V565" class="wire" stroke="#e33d35"/>
+<path d="M924 495 V565" class="wire" stroke="#30363b"/>
+<!-- Alimentación directa a los pines de la TFT -->
+<path d="M924 735 H1030" class="wire" stroke="#30363b"/>
+<path d="M902 761 H1030" class="wire" stroke="#e33d35"/>
+<path d="M902 891 H1030" class="wire" stroke="#e33d35"/>
+<!-- El pulsador retorna al riel azul de GND. -->
+
+<!-- rieles y unión explícita -->
+<text x="883" y="1050" font-size="13" font-weight="bold" fill="#4b5a63">Rieles de alimentación:</text>
+<line x1="1040" y1="1045" x2="1090" y2="1045" stroke="#e33d35" stroke-width="5" stroke-linecap="round"/>
+<text x="1100" y="1050" font-size="12">3V3</text>
+<line x1="1155" y1="1045" x2="1205" y2="1045" stroke="#30363b" stroke-width="5" stroke-linecap="round"/>
+<text x="1215" y="1050" font-size="12">GND</text>
+<text x="60" y="1050" font-size="12" fill="#61717a">Los colores identifican cables; confirma el modelo exacto de la placa ESP32 y la orientación real antes de entregar.</text>
+<text x="1735" y="1082" text-anchor="end" font-size="11" fill="#89959b">No incluye altavoz · botón con pull-up interno en GPIO13</text>
+</svg>

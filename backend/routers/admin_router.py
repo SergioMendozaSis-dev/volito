@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from core.config import settings
-from routers.iot_router import verify_iot_token
+from routers.iot_router import verify_dashboard_session
 from services.product_service import ProductAdminService
 from services.order_service import OrderAdminService
 
@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/admin", tags=["Admin API"])
 
 
-@router.get("/cloudinary-config", dependencies=[Depends(verify_iot_token)])
+@router.get("/cloudinary-config", dependencies=[Depends(verify_dashboard_session)])
 async def get_cloudinary_config():
     """
     Retorna las credenciales públicas de Cloudinary configuradas en el servidor
@@ -24,7 +24,7 @@ async def get_cloudinary_config():
     }
 
 
-@router.get("/products", dependencies=[Depends(verify_iot_token)])
+@router.get("/products", dependencies=[Depends(verify_dashboard_session)])
 async def list_admin_products():
     """
     Retorna el catálogo completo de productos con sus variantes anidadas.
@@ -42,7 +42,7 @@ async def list_admin_products():
         raise HTTPException(status_code=500, detail=f"Error obteniendo catálogo: {exc}")
 
 
-@router.get("/products/{product_id}", dependencies=[Depends(verify_iot_token)])
+@router.get("/products/{product_id}", dependencies=[Depends(verify_dashboard_session)])
 async def get_admin_product(product_id: int):
     """
     Retorna el detalle completo de un producto y sus variantes por ID.
@@ -53,7 +53,7 @@ async def get_admin_product(product_id: int):
     return {"status": "ok", "product": product}
 
 
-@router.post("/products", dependencies=[Depends(verify_iot_token)])
+@router.post("/products", dependencies=[Depends(verify_dashboard_session)])
 async def create_admin_product(request: Request):
     """
     Crea un nuevo producto con sus variantes en ecommerce_db y
@@ -78,7 +78,7 @@ async def create_admin_product(request: Request):
         raise HTTPException(status_code=500, detail=f"Fallo al guardar producto: {exc}")
 
 
-@router.put("/products/{product_id}", dependencies=[Depends(verify_iot_token)])
+@router.put("/products/{product_id}", dependencies=[Depends(verify_dashboard_session)])
 async def update_admin_product(product_id: int, request: Request):
     """
     Actualiza los datos y variantes de un producto existente y
@@ -103,7 +103,7 @@ async def update_admin_product(product_id: int, request: Request):
         raise HTTPException(status_code=500, detail=f"Fallo al actualizar producto: {exc}")
 
 
-@router.delete("/products/{product_id}", dependencies=[Depends(verify_iot_token)])
+@router.delete("/products/{product_id}", dependencies=[Depends(verify_dashboard_session)])
 async def delete_admin_product(product_id: int):
     """
     Elimina un producto (con borrado en cascada de variantes) y
@@ -123,7 +123,7 @@ async def delete_admin_product(product_id: int):
         raise HTTPException(status_code=500, detail=f"Fallo al eliminar: {exc}")
 
 
-@router.post("/products/{product_id}/sync-rag", dependencies=[Depends(verify_iot_token)])
+@router.post("/products/{product_id}/sync-rag", dependencies=[Depends(verify_dashboard_session)])
 async def trigger_product_rag_sync(product_id: int):
     """
     Permite forzar manualmente la re-sincronización semántica de un producto en el RAG.
@@ -140,7 +140,7 @@ async def trigger_product_rag_sync(product_id: int):
 # FASE 2: GESTIÓN DE ÓRDENES, VENTAS Y COMPROBANTES QR BNB
 # =====================================================================
 
-@router.get("/orders", dependencies=[Depends(verify_iot_token)])
+@router.get("/orders", dependencies=[Depends(verify_dashboard_session)])
 async def list_admin_orders(
     status: str | None = None,
     search: str | None = None,
@@ -164,7 +164,7 @@ async def list_admin_orders(
         raise HTTPException(status_code=500, detail=f"Error obteniendo órdenes: {exc}")
 
 
-@router.get("/orders/{order_id}", dependencies=[Depends(verify_iot_token)])
+@router.get("/orders/{order_id}", dependencies=[Depends(verify_dashboard_session)])
 async def get_admin_order_detail(order_id: str):
     """
     Retorna el detalle completo de una orden individual por ID o UUID,
@@ -182,7 +182,7 @@ async def get_admin_order_detail(order_id: str):
         raise HTTPException(status_code=500, detail=f"Fallo al consultar orden: {exc}")
 
 
-@router.patch("/orders/{order_id}/status", dependencies=[Depends(verify_iot_token)])
+@router.patch("/orders/{order_id}/status", dependencies=[Depends(verify_dashboard_session)])
 async def update_admin_order_status(order_id: int, request: Request):
     """
     Actualiza el estado operativo de una orden ('paid', 'pending', 'cancelled')
@@ -211,7 +211,7 @@ async def update_admin_order_status(order_id: int, request: Request):
         raise HTTPException(status_code=500, detail=f"Fallo al actualizar orden: {exc}")
 
 
-@router.get("/orders/{order_id}/qr", dependencies=[Depends(verify_iot_token)])
+@router.get("/orders/{order_id}/qr", dependencies=[Depends(verify_dashboard_session)])
 async def get_admin_order_qr(order_id: str, request: Request):
     """
     Retorna los datos del código QR BNB oficial para visualización, descarga o proyección en tótem.
@@ -222,7 +222,7 @@ async def get_admin_order_qr(order_id: str, request: Request):
 
     uuid_str = order["uuid"]
     amount = order["total"]
-    qr_url = f"/iot/qr-image/{uuid_str}?amount={amount:.2f}&token={settings.IOT_DEVICE_TOKEN}"
+    qr_url = f"/iot/qr-image/{uuid_str}?amount={amount:.2f}"
 
     return {
         "status": "ok",

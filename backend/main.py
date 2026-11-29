@@ -7,12 +7,12 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from core import db
 from core.config import settings
+from core.rate_limit import limiter
 from routers.iot_router import router as iot_router
 from routers.admin_router import router as admin_router
 from services.ai_engine import EmbeddingsEngine
@@ -21,10 +21,6 @@ from services.ai_engine import EmbeddingsEngine
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
-
-# Configuración de Rate Limiting
-limiter = Limiter(key_func=get_remote_address)
-
 
 async def verify_internal_token(x_internal_secret: str = Header(...)):
     """Validates X-Internal-Secret header for internal endpoints."""

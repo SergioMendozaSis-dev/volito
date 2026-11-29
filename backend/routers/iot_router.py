@@ -7,16 +7,21 @@ import logging
 import secrets as secrets_mod
 import time
 import uuid as uuid_lib
+from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 from core import db
 from core.config import settings
+from core.rate_limit import limiter
 from services.bnb_qr_service import BnbQrService
 from services.dashboard_html import get_darkosync_dashboard_html, get_darkosync_login_html
 from services.dashboard_service import DashboardService
 from services.image_optimizer import ImageOptimizer
 from services.iot_manager import iot_manager
+from repositories.iot_data_repository import IoTDataRepository
 from services.voice_service import VoiceService
 
 logger = logging.getLogger(__name__)
@@ -24,11 +29,24 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["IoT Gateway"])
 
 SESSION_COOKIE_NAME = "darkosync_session"
-SESSION_MAX_AGE_SECONDS = 86400 * 7  # 7 días
+SESSION_MAX_AGE_SECONDS = 60 * 60 * 12  # 12 horas
+
+
+class PeopleCountPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    direction: Literal["IN", "OUT"]
+    id: int | None = Field(default=None, ge=0, le=2_147_483_647)
+    device_id: str = Field(
+        default=settings.IOT_DEVICE_ID,
+        min_length=1,
+        max_length=80,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$",
+    )
 
 
 def _create_session_signature(username: str, timestamp: int) -> str:
-    secret = (settings.DASHBOARD_SECRET_KEY or settings.IOT_DEVICE_TOKEN or "darkosync-secret").encode()
+    secret = settings.DASHBOARD_SECRET_KEY.encode("ascii")
     msg = f"{username}:{timestamp}".encode()
     return hmac.new(secret, msg, hashlib.sha256).hexdigest()
 
@@ -50,23 +68,32 @@ def _validate_session_cookie(cookie_val: str | None) -> bool:
         return False
 
 
-def is_authenticated(request: Request) -> bool:
-    """
-    Verifica si la petición cuenta con sesión activa vía cookie, header X-Device-Token o query param.
-    """
-    session_cookie = request.cookies.get(SESSION_COOKIE_NAME)
-    if _validate_session_cookie(session_cookie):
-        return True
-    return iot_manager.validate_request_token(request)
+def _has_dashboard_session(request: Request) -> bool:
+    return _validate_session_cookie(request.cookies.get(SESSION_COOKIE_NAME))
+
+
+def _validate_dashboard_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    expected_host = (request.headers.get("host") or "").strip().lower()
+    origin_host = urlsplit(origin).netloc.lower() if origin else ""
+    if not expected_host or origin_host != expected_host:
+        raise HTTPException(status_code=403, detail="Origen no permitido para esta sesión")
+
+
+def verify_dashboard_session(request: Request) -> None:
+    """Restricts dashboard and administration routes to a signed browser session."""
+    if not _has_dashboard_session(request):
+        raise HTTPException(status_code=401, detail="Se requiere una sesión válida del dashboard")
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        _validate_dashboard_origin(request)
 
 
 def verify_iot_token(request: Request) -> None:
     """
-    Dependencia de seguridad para endpoints HTTP /iot/*.
-    Valida cookie de sesión de Dashboard, X-Device-Token en headers o token en query params.
+    Valida el token del dispositivo en un header para endpoints de visión IoT.
     """
-    if not is_authenticated(request):
-        raise HTTPException(status_code=401, detail="No autorizado: sesión expirada o token de dispositivo inválido")
+    if not iot_manager.validate_request_token(request):
+        raise HTTPException(status_code=401, detail="Token de dispositivo inválido")
 
 
 def _build_base_url(request: Request) -> str:
@@ -110,7 +137,7 @@ def _slug_to_display_name(slug: str) -> str:
     return " ".join(word.capitalize() for word in parts)
 
 
-@router.get("/iot/dashboard/metrics", dependencies=[Depends(verify_iot_token)])
+@router.get("/iot/dashboard/metrics", dependencies=[Depends(verify_dashboard_session)])
 async def get_iot_dashboard_metrics(request: Request, range: str = "7d", totem: str = "all"):
     """
     Retorna métricas consolidadas del negocio y telemetría IoT del tótem para el Dashboard DarkoSync.
@@ -128,12 +155,13 @@ async def login_page(request: Request):
     """
     Pantalla de inicio de sesión del Dashboard DarkoSync.
     """
-    if is_authenticated(request):
+    if _has_dashboard_session(request):
         return RedirectResponse(url="/iot/dashboard", status_code=303)
     return HTMLResponse(content=get_darkosync_login_html(), status_code=200)
 
 
 @router.post("/iot/login")
+@limiter.limit("5/minute")
 async def login_submit(request: Request):
     """
     Valida credenciales de acceso para compañeros / administradores y emite cookie de sesión HttpOnly.
@@ -145,30 +173,31 @@ async def login_submit(request: Request):
     except Exception:
         username, password = "", ""
 
-    expected_user = settings.DASHBOARD_USERNAME or "admin"
-    expected_pass = settings.DASHBOARD_PASSWORD or "volobot2026"
-    expected_token = settings.IOT_DEVICE_TOKEN
+    _validate_dashboard_origin(request)
 
-    # Permite autenticar con usuario/password configurado O usando el IOT_DEVICE_TOKEN como credencial directa
+    expected_user = settings.DASHBOARD_USERNAME or "admin"
+    expected_pass = settings.DASHBOARD_PASSWORD
+
     is_valid_user = secrets_mod.compare_digest(username.lower(), expected_user.lower())
     is_valid_pass = secrets_mod.compare_digest(password, expected_pass)
-    is_valid_token_pass = bool(expected_token and secrets_mod.compare_digest(password, expected_token))
 
-    if (is_valid_user and is_valid_pass) or is_valid_token_pass:
+    if is_valid_user and is_valid_pass:
         ts = int(time.time())
         user_id = username or "admin"
         sig = _create_session_signature(user_id, ts)
         cookie_val = f"{user_id}:{ts}:{sig}"
 
         response = RedirectResponse(url="/iot/dashboard", status_code=303)
-        is_secure = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+        forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().lower()
+        is_secure = request.url.scheme == "https" or forwarded_proto == "https"
         response.set_cookie(
             key=SESSION_COOKIE_NAME,
             value=cookie_val,
             max_age=SESSION_MAX_AGE_SECONDS,
             httponly=True,
-            samesite="lax",
+            samesite="strict",
             secure=is_secure,
+            path="/",
         )
         logger.info(f"Sesión del Dashboard iniciada correctamente para usuario: '{user_id}'")
         return response
@@ -195,12 +224,15 @@ async def iot_executive_dashboard(request: Request):
     Dashboard Ejecutivo DarkoSync IoT con diseño idéntico al mockup aprobado.
     Si el usuario no está autenticado, redirige automáticamente a /iot/login.
     """
-    if not is_authenticated(request):
+    if not _has_dashboard_session(request):
         return RedirectResponse(url="/iot/login", status_code=303)
 
-    token = settings.IOT_DEVICE_TOKEN or "volobot-secret-2026"
-    html_content = get_darkosync_dashboard_html(token=token)
-    return HTMLResponse(content=html_content, status_code=200)
+    html_content = get_darkosync_dashboard_html(token="")
+    return HTMLResponse(
+        content=html_content,
+        status_code=200,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"},
+    )
 
 
 @router.websocket("/ws/iot")
@@ -208,13 +240,42 @@ async def iot_websocket_endpoint(websocket: WebSocket):
     """
     Canal WebSocket bidireccional para el hardware ESP32-S3 y monitores de simulación.
     """
-    if not iot_manager.validate_token(websocket):
+    client_role = (websocket.query_params.get("role") or "").lower().strip()
+    if client_role == "monitor":
+        if not _validate_session_cookie(websocket.cookies.get(SESSION_COOKIE_NAME)):
+            await websocket.close(code=1008)
+            return
+    elif client_role == "device":
+        if not iot_manager.validate_token(websocket):
+            await websocket.close(code=1008)
+            return
+    else:
         await websocket.close(code=1008)
         return
+    is_device = client_role != "monitor"
+    device_id = None
+    if is_device:
+        try:
+            device_id = IoTDataRepository.validate_device_id(
+                websocket.query_params.get("device_id") or settings.IOT_DEVICE_ID
+            )
+        except ValueError:
+            await websocket.close(code=1008)
+            return
 
     client_id = await iot_manager.connect(websocket)
 
     try:
+        if is_device:
+            try:
+                await IoTDataRepository.record_event(
+                    db.ecommerce_pool,
+                    device_id=device_id,
+                    event_type="device_connected",
+                )
+            except Exception:
+                logger.exception("No se pudo guardar la conexión del nodo IoT %s", device_id)
+
         await websocket.send_text(
             json.dumps({"type": "STATE", "state": "IDLE", "mood": "neutral"}, ensure_ascii=False)
         )
@@ -239,12 +300,33 @@ async def iot_websocket_endpoint(websocket: WebSocket):
                 if action in ("START_SPEECH", "INTERRUPT"):
                     VoiceService.interrupt()
                     iot_manager.clear_audio(client_id)
+                    if is_device and action == "START_SPEECH":
+                        try:
+                            await IoTDataRepository.record_event(
+                                db.ecommerce_pool,
+                                device_id=device_id,
+                                event_type="speech_started",
+                            )
+                        except Exception:
+                            logger.exception("No se pudo guardar el inicio de voz del nodo %s", device_id)
                     await iot_manager.broadcast_event({"type": "INTERRUPT"})
                     await iot_manager.broadcast_event(
                         {"type": "STATE", "state": "LISTENING", "mood": "curious"}
                     )
                 elif action == "END_SPEECH":
                     audio_bytes = iot_manager.clear_audio(client_id)
+                    if is_device:
+                        try:
+                            await IoTDataRepository.record_event(
+                                db.ecommerce_pool,
+                                device_id=device_id,
+                                event_type="speech_ended",
+                                value=len(audio_bytes),
+                                unit="bytes",
+                                metadata={"duration_seconds": round(len(audio_bytes) / 32000, 3)},
+                            )
+                        except Exception:
+                            logger.exception("No se pudo guardar el fin de voz del nodo %s", device_id)
                     await iot_manager.broadcast_event(
                         {"type": "STATE", "state": "THINKING", "mood": "curious"}
                     )
@@ -298,23 +380,61 @@ async def iot_websocket_endpoint(websocket: WebSocket):
                         json.dumps({"type": "PONG"}, ensure_ascii=False)
                     )
                 elif action == "TELEMETRY":
-                    iot_manager.update_telemetry(client_id, data)
+                    if not is_device:
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "Telemetría solo permitida desde dispositivos"})
+                        )
+                        continue
+                    telemetry = {
+                        key: data.get(key)
+                        for key in ("temperature", "wifi_rssi", "free_heap", "audio_peak")
+                        if data.get(key) is not None
+                    }
+                    try:
+                        await IoTDataRepository.record_measurements(
+                            db.ecommerce_pool,
+                            device_id=device_id,
+                            data=telemetry,
+                        )
+                    except ValueError:
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "Telemetría inválida"})
+                        )
+                        continue
+                    except Exception:
+                        logger.exception("No se pudo persistir telemetría del nodo %s", device_id)
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "No se pudo guardar la telemetría"})
+                        )
+                        continue
+                    iot_manager.update_telemetry(client_id, {**telemetry, "device_id": device_id})
                     await websocket.send_text(
                         json.dumps({"type": "TELEMETRY_ACK", "status": "recorded"}, ensure_ascii=False)
                     )
 
             elif "bytes" in msg and msg["bytes"] is not None:
-                iot_manager.append_audio(client_id, msg["bytes"])
+                if not iot_manager.append_audio(client_id, msg["bytes"]):
+                    await websocket.close(code=1009, reason="Audio limit exceeded")
+                    break
 
     except WebSocketDisconnect:
         pass
     except Exception as exc:
         logger.error(f"Error en sesión WebSocket IoT ({client_id}): {exc}")
     finally:
+        if is_device:
+            try:
+                await IoTDataRepository.record_event(
+                    db.ecommerce_pool,
+                    device_id=device_id,
+                    event_type="device_disconnected",
+                )
+            except Exception:
+                logger.exception("No se pudo guardar la desconexión del nodo IoT %s", device_id)
         iot_manager.disconnect(client_id)
 
 
-@router.get("/iot/status", dependencies=[Depends(verify_iot_token)])
+@router.get("/iot/status", dependencies=[Depends(verify_dashboard_session)])
 async def get_iot_status():
     """
     Retorna la cantidad de dispositivos físicos y monitores web conectados actualmente al gateway IoT.
@@ -325,7 +445,7 @@ async def get_iot_status():
     }
 
 
-@router.get("/iot/product-image/{slug}", dependencies=[Depends(verify_iot_token)])
+@router.get("/iot/product-image/{slug}", dependencies=[Depends(verify_dashboard_session)])
 async def get_iot_product_image(slug: str, display_price: float | None = None):
     """
     Genera y retorna una imagen Baseline JPEG 240x240 RGB del producto indicado por su slug.
@@ -394,7 +514,7 @@ async def get_iot_product_image(slug: str, display_price: float | None = None):
     )
 
 
-@router.get("/iot/qr-image/{order_uuid}", dependencies=[Depends(verify_iot_token)])
+@router.get("/iot/qr-image/{order_uuid}", dependencies=[Depends(verify_dashboard_session)])
 async def get_iot_qr_image(
     order_uuid: str,
     amount: str = "Bs. 120.00",
@@ -455,10 +575,14 @@ async def get_iot_qr_image(
         order_id=order_uuid,
         base64_png=qr_image_base64,
     )
-    return Response(content=jpeg_bytes, media_type="image/jpeg")
+    return Response(
+        content=jpeg_bytes,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
-@router.post("/iot/simulate/{event_name}", dependencies=[Depends(verify_iot_token)])
+@router.post("/iot/simulate/{event_name}", dependencies=[Depends(verify_dashboard_session)])
 async def simulate_iot_event(
     event_name: str,
     request: Request,
@@ -469,7 +593,6 @@ async def simulate_iot_event(
     """
     event_key = event_name.lower().strip()
     base_url = _build_base_url(request)
-    token = settings.IOT_DEVICE_TOKEN
 
     if event_key == "idle":
         payload = {"type": "STATE", "state": "IDLE", "mood": "neutral"}
@@ -538,8 +661,7 @@ async def simulate_iot_event(
             "name": name,
             "price": f"Bs. {price_val:.2f}",
             "image_url": (
-                f"{base_url}/iot/product-image/{slug_val}?token={token}"
-                f"&display_price={price_val}"
+                f"{base_url}/iot/product-image/{slug_val}?display_price={price_val}"
             ),
         }
         count = await iot_manager.broadcast_event(payload)
@@ -574,7 +696,7 @@ async def simulate_iot_event(
             "qr_id": qr_record.get("qr_id"),
             "gloss": qr_record.get("gloss"),
             "amount": amount_str,
-            "qr_image_url": f"{base_url}/iot/qr-image/{order_id}?token={token}",
+            "qr_image_url": f"{base_url}/iot/qr-image/{order_id}",
             "qr_data": effective_qr_data,
             "mock": bool(qr_record.get("mock")),
         }
@@ -615,7 +737,7 @@ async def simulate_iot_event(
     }
 
 
-@router.get("/iot/llm-config", dependencies=[Depends(verify_iot_token)])
+@router.get("/iot/llm-config", dependencies=[Depends(verify_dashboard_session)])
 async def get_iot_llm_config():
     """
     Retorna la configuración BYOK activa (proveedor, si hay llave personalizada y vista enmascarada).
@@ -623,7 +745,7 @@ async def get_iot_llm_config():
     return VoiceService.get_byok_config()
 
 
-@router.post("/iot/llm-config", dependencies=[Depends(verify_iot_token)])
+@router.post("/iot/llm-config", dependencies=[Depends(verify_dashboard_session)])
 async def set_iot_llm_config(request: Request):
     """
     Actualiza en memoria la API key personalizada (BYOK) para pruebas de equipo con Gemini o DeepSeek.
@@ -640,7 +762,7 @@ async def set_iot_llm_config(request: Request):
     return {"status": "ok", **status}
 
 
-@router.post("/iot/confirm-payment", dependencies=[Depends(verify_iot_token)])
+@router.post("/iot/confirm-payment", dependencies=[Depends(verify_dashboard_session)])
 async def confirm_iot_payment_endpoint(request: Request):
     """
     Confirma el pago de una orden IoT (la última orden QR activa o el order_id indicado),
@@ -663,7 +785,7 @@ async def confirm_iot_payment_endpoint(request: Request):
     return result
 
 
-@router.post("/iot/voice-turn", dependencies=[Depends(verify_iot_token)])
+@router.post("/iot/voice-turn", dependencies=[Depends(verify_dashboard_session)])
 async def process_iot_voice_turn(request: Request):
     """
     Ejecuta un turno conversacional real (STT + RAG Triple Candado + TTS Neuronal 16kHz + Eventos TFT).
@@ -717,16 +839,10 @@ async def process_iot_voice_turn(request: Request):
 
 
 @router.post("/iot/proactive-greeting")
-async def trigger_proactive_greeting_endpoint(request: Request):
+async def trigger_proactive_greeting_endpoint(request: Request, _authorized: None = Depends(verify_iot_token)):
     """
     Endpoint para visión artificial: dispara un saludo proactivo cuando una persona se acerca al tótem.
     """
-    token = request.headers.get("x-iot-token") or request.query_params.get("token")
-    client_host = request.client.host if request.client else ""
-    is_local = client_host in ("127.0.0.1", "localhost", "::1")
-    if not is_local and token != settings.IOT_DEVICE_TOKEN:
-        raise HTTPException(status_code=401, detail="Token no autorizado para saludo proactivo")
-
     body = {}
     try:
         body = await request.json()
@@ -738,79 +854,56 @@ async def trigger_proactive_greeting_endpoint(request: Request):
     return await VoiceService.trigger_proactive_greeting(device_id=device_id, greeting=custom_greeting)
 
 
-# Estado global en memoria para conteo de aforo y flujo de personas
-people_counter_state = {
-    "total_in": 0,
-    "total_out": 0,
-    "current_occupancy": 0,
-    "last_event": None,
-    "last_timestamp": None,
-}
-
-
 @router.post("/iot/events/people-count")
-async def record_people_count(request: Request):
+async def record_people_count(data: PeopleCountPayload, _authorized: None = Depends(verify_iot_token)):
     """
-    Endpoint para visión artificial: registra cruces de línea virtual (ENTRADA / SALIDA).
-    Evita doble conteo y retransmite en tiempo real al Dashboard vía WebSocket.
+    Persiste cruces de la cámara en PostgreSQL y retransmite el total al dashboard.
     """
-    token = request.headers.get("x-iot-token") or request.query_params.get("token")
-    client_host = request.client.host if request.client else ""
-    is_local = client_host in ("127.0.0.1", "localhost", "::1")
-    if not is_local and token != settings.IOT_DEVICE_TOKEN:
-        raise HTTPException(status_code=401, detail="Token no autorizado para conteo de personas")
-
     try:
-        data = await request.json()
-    except Exception:
-        raise HTTPException(status_code=400, detail="JSON inválido")
-
-    direction = str(data.get("direction", "")).upper()  # 'IN' o 'OUT'
-    if direction == "IN":
-        people_counter_state["total_in"] += 1
-    elif direction == "OUT":
-        people_counter_state["total_out"] += 1
-
-    people_counter_state["current_occupancy"] = max(0, people_counter_state["total_in"] - people_counter_state["total_out"])
-    people_counter_state["last_event"] = direction
-    people_counter_state["last_timestamp"] = time.time()
+        await IoTDataRepository.record_event(
+            db.ecommerce_pool,
+            device_id=data.device_id,
+            event_type="person_in" if data.direction == "IN" else "person_out",
+            value=1,
+            unit="person",
+            metadata={},
+        )
+        counts = await IoTDataRepository.get_people_counts(db.ecommerce_pool)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("No se pudo persistir el evento de conteo IoT")
+        raise HTTPException(status_code=503, detail="No se pudo guardar el evento IoT") from exc
 
     # Retransmitir al dashboard en vivo por WebSocket
     await iot_manager.broadcast_event({
         "type": "PEOPLE_COUNT_UPDATED",
-        "total_in": people_counter_state["total_in"],
-        "total_out": people_counter_state["total_out"],
-        "current_occupancy": people_counter_state["current_occupancy"],
-        "last_event": direction,
+        **counts,
     })
 
     return {
         "status": "success",
-        "data": people_counter_state
+        "data": counts,
     }
 
 
-@router.get("/iot/events/people-count")
+@router.get("/iot/events/people-count", dependencies=[Depends(verify_dashboard_session)])
 async def get_people_count():
-    """
-    Retorna el estado acumulado de aforo y conteo de personas.
-    """
-    return {
-        "status": "success",
-        "data": people_counter_state
-    }
+    """Calcula los totales desde el historial persistido de eventos IoT."""
+    try:
+        counts = await IoTDataRepository.get_people_counts(db.ecommerce_pool)
+    except Exception as exc:
+        logger.exception("No se pudo consultar el historial de conteo IoT")
+        raise HTTPException(status_code=503, detail="No se pudo consultar el conteo IoT") from exc
+    return {"status": "success", "data": counts}
 
 
 @router.get("/iot/simulator")
-async def iot_simulator_panel(request: Request, token: str | None = None):
+async def iot_simulator_panel(request: Request):
     """
     Redirige al dashboard ejecutivo DarkoSync unificado en la pestaña de simulador ("El Bicho").
     """
-    if not is_authenticated(request):
+    if not _has_dashboard_session(request):
         return RedirectResponse(url="/iot/login", status_code=303)
 
-    if token:
-        redirect_url = f"/iot/dashboard?tab=simulator&token={token}"
-    else:
-        redirect_url = "/iot/dashboard?tab=simulator"
-    return RedirectResponse(url=redirect_url, status_code=307)
+    return RedirectResponse(url="/iot/dashboard?tab=simulator", status_code=307)

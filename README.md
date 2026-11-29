@@ -9,7 +9,7 @@ Sistema ciberfísico (IoT + Edge AI) diseñado para atención al cliente automat
 ```mermaid
 flowchart TD
     subgraph Edge ["Hardware ESP32 (Tótem Físico)"]
-        BTN["Pulsador Push-to-Talk (GPIO 0)"]
+        BTN["Pulsador Push-to-Talk (GPIO 13)"]
         MIC["Micrófono I2S INMP441"]
         TFT["Pantalla ST7789 240x240"]
         ESP["Firmware MicroPython (main.py)"]
@@ -69,7 +69,7 @@ El tótem utiliza un microcontrolador **ESP32** conectado a una pantalla IPS **S
 | **SD / DOUT** | **GPIO 33** | Salida digital de audio |
 
 ### 3. Pulsador Push-to-Talk
-- **Pulsador**: Conectado entre **GPIO 0** y **GND** (utiliza resistencia interna pull-up). Al mantener presionado graba audio; al soltar procesa la consulta con la IA.
+- **Pulsador**: Conectado entre **GPIO 13** y **GND** (utiliza resistencia interna pull-up). Al mantenerlo presionado graba audio; al soltar procesa la consulta.
 
 ---
 
@@ -100,72 +100,63 @@ El tótem utiliza un microcontrolador **ESP32** conectado a una pantalla IPS **S
 ## 🚀 Guía de Puesta en Marcha
 
 ### Requisitos Previos
-- Python 3.10 o superior.
-- PostgreSQL y Redis (para persistencia de sesiones y memoria de carrito).
-- ESP32 con firmware oficial de MicroPython flasheado.
+- Docker Desktop o Colima iniciado.
+- Para visión: Python 3.10–3.12 y una cámara compatible.
+- Para el tótem: ESP32 con MicroPython, pantalla ST7789, micrófono y pulsador.
 
 ---
 
-### Paso 1: Configurar y Ejecutar el Backend
+### Paso 1: Arrancar el entorno local
 
-1. Entrar a la carpeta `backend/` y crear un entorno virtual:
-   ```bash
-   cd backend
-   python -m venv venv
-   # En Windows:
-   .\venv\Scripts\activate
-   # En Linux/Mac:
-   source venv/bin/activate
-   ```
-2. Instalar dependencias:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Copiar el archivo `.env.example` a `.env` y configurar las claves de BD y APIs (DeepSeek, Gemini, ElevenLabs):
-   ```bash
-   copy .env.example .env
-   ```
-4. Iniciar el servidor:
-   ```bash
-   python -m uvicorn main:app --host 0.0.0.0 --port 8001
-   ```
-5. Abrir el Dashboard en el navegador:
-   ```
-   http://localhost:8001/iot/dashboard
-   ```
-   *(Usuario por defecto: `admin` | Contraseña: `volobot2026`)*
+Desde la carpeta `VoloFinal`, inicia Docker Desktop o Colima y ejecuta:
+
+```bash
+./start-local.sh
+```
+
+El primer arranque construye la imagen del backend y descarga el modelo local de embeddings, por lo que puede tardar varios minutos. El script inicia PostgreSQL con pgvector, Redis y FastAPI. Las bases se crean automáticamente y los datos se conservan en un volumen de Docker.
+
+Abre `http://localhost:8001/iot/login`. El usuario local es `admin`; la contraseña aleatoria se genera en `.env` y puedes consultarla con `sed -n 's/^DASHBOARD_PASSWORD=//p' .env`. El token del nodo también se genera localmente y no se copia al HTML ni a las URLs.
+
+El catálogo local empieza vacío. Para cargar el catálogo de desarrollo con doce modelos comerciales reales, variantes, imágenes locales disponibles y stock de prueba, ejecuta `./seed-local-products.sh` después de arrancar el entorno. El seed es idempotente: puedes volver a ejecutarlo sin duplicar filas. Los precios son referencias públicas para pruebas locales, no una promesa de precio o disponibilidad actual; el stock es ficticio. Los cobros usan QR simulado (`BNB_MOCK_MODE=true`); añade claves de Gemini/DeepSeek/ElevenLabs para habilitar esas integraciones externas. Para incluir el worker de WhatsApp, ejecuta `./start-local.sh --profile integrations` y configura antes sus credenciales en `.env`.
 
 ---
 
 ### Paso 2: Flashear el ESP32
 
 1. Conectar el ESP32 a la PC por cable USB.
-2. Abrir `firmware/config.py` y configurar tu red WiFi y la IP local de tu PC:
+2. Abrir `firmware/config.py` y configurar tu red WiFi y la IP local de tu Mac. El token se sincroniza automáticamente desde `.env` al archivo local ignorado `firmware/device_secrets.py`:
    ```python
    WIFI_NETWORKS = [("TU_RED_WIFI", "TU_PASSWORD")]
-   WS_HOST = "192.168.0.X"  # IP local de tu PC corriendo el backend
+   WS_HOST = "192.168.0.X"  # IP del Mac en la misma red WiFi que el ESP32
    WS_PORT = 8001
    ```
-3. Desde la raíz del proyecto, ejecutar el instalador (ajustando el puerto COM):
+3. Instalar el flasheador y ejecutarlo con el puerto serie del ESP32:
    ```bash
-   python flash_esp32.py COM7
+   python3 -m pip install -r tools/requirements.txt
+   python3 flash_esp32.py /dev/cu.usbserial-XXXX
    ```
-4. El script cargará todos los módulos al microcontrolador y reiniciará el dispositivo. La pantalla mostrará la cara de saludo y se conectará al servidor.
+   En macOS, identifica el puerto con `ls /dev/cu.*`. El script carga también los adaptadores de micrófono que `main.py` importa y reinicia el dispositivo.
+
+La versión de hardware descrita aquí muestra texto, estados, productos y QR en pantalla. El firmware actual no reproduce audio porque el tótem todavía no tiene un parlante conectado.
 
 ---
 
 ### Paso 3: Iniciar la Visión Artificial (Opcional pero recomendado)
 
-1. Abrir otra terminal y entrar a `vision_ai/`:
+1. Abrir otra terminal desde `VoloFinal/`:
    ```bash
-   cd vision_ai
-   pip install -r requirements.txt
+   python3.12 -m venv vision_ai/.venv
+   source vision_ai/.venv/bin/activate
+   python -m pip install -r vision_ai/requirements.txt
    ```
-2. Ejecutar el detector de cámara:
+2. Pasar el token del `.env` y ejecutar el detector:
    ```bash
-   python run_camera.py
+   export IOT_DEVICE_TOKEN="$(sed -n 's/^IOT_DEVICE_TOKEN=//p' .env)"
+   export DARKOSYNC_API_BASE_URL=http://127.0.0.1:8001
+   python vision_ai/run_camera.py
    ```
-3. Cada vez que una persona ingrese en el cuadro, el sistema actualizará el aforo en el dashboard y ordenará al tótem saludar de forma proactiva.
+3. Cada vez que una persona cruce la línea de conteo, el dashboard actualizará el aforo. El saludo proactivo se activa cuando el tótem está conectado.
 
 ---
 

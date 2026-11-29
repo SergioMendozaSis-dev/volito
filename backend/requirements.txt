@@ -15,5 +15,6 @@ websockets>=12.0
 pillow>=10.0.0
 qrcode>=7.4.0
 miniaudio>=1.60
+edge-tts>=6.1.0
 numpy>=1.24.0
 python-multipart>=0.0.9

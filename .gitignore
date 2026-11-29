@@ -27,6 +27,7 @@ wheels/
 .env
 .env.*
 !.env.example
+firmware/device_secrets.py
 
 # Logs
 *.log

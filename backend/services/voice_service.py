@@ -735,7 +735,7 @@ class VoiceService:
                         "amount": amount_formatted,
                         "qr_image_url": (
                             f"{clean_base_url}/iot/qr-image/{order_uuid}"
-                            f"?token={settings.IOT_DEVICE_TOKEN}&amount=Bs.%20{total_calc:.2f}"
+                            f"?amount=Bs.%20{total_calc:.2f}"
                         ),
                         "qr_data": effective_qr_data,
                         "mock": bool(qr_record.get("mock")),
@@ -764,7 +764,6 @@ class VoiceService:
                     logger.warning("Producto IoT sin precio registrado: %s", selected_prod["slug"])
                 image_url = (
                     f"{clean_base_url}/iot/product-image/{selected_prod['slug']}"
-                    f"?token={settings.IOT_DEVICE_TOKEN}"
                 )
                 if selected_prod.get("precio") is not None:
                     image_url += f"&display_price={selected_prod['precio']}"

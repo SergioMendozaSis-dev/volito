@@ -3,19 +3,28 @@ import sys
 import serial
 import time
 import base64
+from serial.tools import list_ports
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FIRMWARE_DIR = os.path.join(BASE_DIR, "firmware")
 
 FILES = [
+    (os.path.join(FIRMWARE_DIR, "device_secrets.py"), "device_secrets.py"),
     (os.path.join(FIRMWARE_DIR, "config.py"), "config.py"),
     (os.path.join(FIRMWARE_DIR, "display.py"), "display.py"),
+    (os.path.join(FIRMWARE_DIR, "mic_base.py"), "mic_base.py"),
+    (os.path.join(FIRMWARE_DIR, "mic.py"), "mic.py"),
+    (os.path.join(FIRMWARE_DIR, "mic_adc.py"), "mic_adc.py"),
+    (os.path.join(FIRMWARE_DIR, "mic_i2s.py"), "mic_i2s.py"),
     (os.path.join(FIRMWARE_DIR, "main.py"), "main.py"),
     (os.path.join(FIRMWARE_DIR, "ws_client.py"), "ws_client.py"),
-    (os.path.join(FIRMWARE_DIR, "mic_i2s.py"), "mic_i2s.py"),
 ]
 
-def flash(port: str = "COM7"):
+def flash(port: str):
+    missing = [local_path for local_path, _ in FILES if not os.path.isfile(local_path)]
+    if missing:
+        raise FileNotFoundError("Faltan módulos de firmware: " + ", ".join(missing))
+
     print(f"Opening {port}...")
     s = serial.Serial(port, 115200, timeout=2)
     # Reset board via DTR/RTS
@@ -69,5 +78,18 @@ print('SUCCESS_WROTE_{remote_name}:', len(raw))
     print("Flashing completed successfully!")
 
 if __name__ == '__main__':
-    target_port = sys.argv[1] if len(sys.argv) > 1 else "COM7"
+    ports = [port.device for port in list_ports.comports()]
+    if len(sys.argv) > 1:
+        target_port = sys.argv[1]
+    elif len(ports) == 1:
+        target_port = ports[0]
+        print(f"Puerto detectado: {target_port}")
+    else:
+        if ports:
+            print("Puertos serie disponibles:")
+            for port in ports:
+                print(f"  {port}")
+        print("Uso: python flash_esp32.py <puerto-serie>")
+        print("Ejemplo macOS: python flash_esp32.py /dev/cu.usbserial-XXXX")
+        sys.exit(2)
     flash(target_port)

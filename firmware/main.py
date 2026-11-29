@@ -93,8 +93,8 @@ def connect_wifi():
 
 
 def ws_path():
-    return "{}?token={}&role=device&device_id={}&rate={}".format(
-        config.WS_PATH, config.DEVICE_TOKEN, config.DEVICE_ID, mic.sample_rate
+    return "{}?role=device&device_id={}&rate={}".format(
+        config.WS_PATH, config.DEVICE_ID, mic.sample_rate
     )
 
 
@@ -157,7 +157,13 @@ def handle_server_message(opcode, payload):
 
 def connect_ws():
     global ws
-    ws = WebSocketClient(config.WS_HOST, config.WS_PORT, ws_path(), use_ssl=(config.WS_PORT == 443))
+    ws = WebSocketClient(
+        config.WS_HOST,
+        config.WS_PORT,
+        ws_path(),
+        headers={"X-Device-Token": config.DEVICE_TOKEN},
+        use_ssl=(config.WS_PORT == 443),
+    )
     ws.connect()
     print("WebSocket conectado con éxito a %s:%d" % (config.WS_HOST, config.WS_PORT))
 

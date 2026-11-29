@@ -286,7 +286,6 @@ class DashboardService:
         ]
 
         # Productos Top Reales del Catálogo
-        token_sec = settings.IOT_DEVICE_TOKEN
         clean_base = base_url.rstrip("/") if base_url else "http://127.0.0.1:8001"
 
         top_products: list[dict[str, Any]] = []
@@ -302,7 +301,7 @@ class DashboardService:
                 "consultas": units if units > 0 else (p.get("order_count", 0) or idx * 10),
                 "share_pct": share,
                 "precio": f"Bs. {p['price']:.2f}",
-                "image_url": f"{clean_base}/iot/product-image/{p['slug']}?token={token_sec}",
+                "image_url": f"{clean_base}/iot/product-image/{p['slug']}",
             })
 
         # Si no había productos en BD, usar fallback estructurado
@@ -315,7 +314,7 @@ class DashboardService:
                     "consultas": 0,
                     "share_pct": 100.0,
                     "precio": "Bs. 0.00",
-                    "image_url": f"{clean_base}/iot/product-image/catalogo-general?token={token_sec}",
+                    "image_url": f"{clean_base}/iot/product-image/catalogo-general",
                 }
             ]
 

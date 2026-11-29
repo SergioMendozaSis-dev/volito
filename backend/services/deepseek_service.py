@@ -75,8 +75,19 @@ class DeepSeekService:
             or ""
         ).strip()
 
+        effective_deepseek_key = (
+            deepseek_api_key
+            or (api_key_override if provider_norm == "deepseek" else None)
+            or (None if cls._default_deepseek_unauthorized else settings.DEEPSEEK_API_KEY)
+            or ""
+        ).strip()
+        is_custom_deepseek_key = bool(
+            deepseek_api_key or (api_key_override if provider_norm == "deepseek" else None)
+        )
+
         # Prioridad absoluta a Gemini (rápido, cuota activa y confiable)
-        if provider_norm == "gemini" or not deepseek_api_key:
+        use_deepseek_first = provider_norm == "deepseek" or not effective_gemini_key
+        if not use_deepseek_first:
             if effective_gemini_key:
                 try:
                     from services.gemini_service import GeminiService
@@ -90,6 +101,19 @@ class DeepSeekService:
                 except Exception as e:
                     logger.error(f"Error en llamada directa a Gemini: {e}")
 
+        if not effective_deepseek_key:
+            if effective_gemini_key:
+                try:
+                    from services.gemini_service import GeminiService
+                    gemini_content, gemini_tokens = await GeminiService.generate_response(
+                        history=history,
+                        system_instruction=system_prompt,
+                        api_key_override=effective_gemini_key,
+                    )
+                    if gemini_content:
+                        return gemini_content, gemini_tokens
+                except Exception as e:
+                    logger.error(f"Error en llamada directa a Gemini: {e}")
             return {
                 "intent": "chat",
                 "items": [],
@@ -108,10 +132,6 @@ class DeepSeekService:
 
         tokens_used = 0
         content = None
-        effective_deepseek_key = custom_deepseek_key or (
-            None if cls._default_deepseek_unauthorized else settings.DEEPSEEK_API_KEY
-        )
-
         if effective_deepseek_key:
             for attempt, wait_time in enumerate([1, 2, 4]):
                 try:
@@ -131,20 +151,20 @@ class DeepSeekService:
                     logger.warning(f"Error DeepSeek (intento {attempt+1}): {e}")
                     # Si falla por créditos o autenticación (401/402) no esperar reintentos inútiles y activar failover
                     if "401" in str(e) or "402" in str(e):
-                        if not custom_deepseek_key:
+                        if not is_custom_deepseek_key:
                             cls._default_deepseek_unauthorized = True
                         logger.info("⚡ Activando failover inmediato a Google Gemini...")
                         break
                     await asyncio.sleep(wait_time)
 
         # Si DeepSeek no pudo responder, intentar una única vez con Google Gemini (Failover de Alta Disponibilidad)
-        if not content and (custom_gemini_key or settings.GEMINI_API_KEY):
+        if not content and effective_gemini_key:
             try:
                 from services.gemini_service import GeminiService
                 gemini_content, gemini_tokens = await GeminiService.generate_response(
                     history=history,
                     system_instruction=system_prompt,
-                    api_key_override=custom_gemini_key or settings.GEMINI_API_KEY,
+                    api_key_override=effective_gemini_key,
                 )
                 if gemini_content:
                     return gemini_content, gemini_tokens

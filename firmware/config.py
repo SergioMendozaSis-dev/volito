@@ -11,7 +11,13 @@ WS_HOST = "192.168.0.8"
 WS_PORT = 8001
 WS_PATH = "/ws/iot"
 
-DEVICE_TOKEN = "volobot-secret-2026"   # debe coincidir con backend/.env
+try:
+    from device_secrets import DEVICE_TOKEN
+except ImportError:
+    DEVICE_TOKEN = ""
+
+if len(DEVICE_TOKEN) < 48:
+    raise RuntimeError("Falta el token IoT local. Ejecuta ./start-local.sh antes de cargar el firmware.")
 DEVICE_ID = "ESP32-TOTEM-01"
 
 # Pantalla ST7789 240x240 (ver ../docs/PINOUT.md)

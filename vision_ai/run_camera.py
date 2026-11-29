@@ -16,6 +16,9 @@ from detection import process_frame
 API_BASE_URL = os.getenv("DARKOSYNC_API_BASE_URL", "http://127.0.0.1:8001").rstrip("/")
 BOT_GREETING_URL = f"{API_BASE_URL}/iot/proactive-greeting"
 PEOPLE_COUNT_URL = f"{API_BASE_URL}/iot/events/people-count"
+DEVICE_TOKEN = os.getenv("IOT_DEVICE_TOKEN", "")
+DEVICE_ID = os.getenv("IOT_DEVICE_ID", "ESP32-TOTEM-01")
+API_HEADERS = {"X-IoT-Token": DEVICE_TOKEN} if DEVICE_TOKEN else {}
 COOLDOWN_SECONDS = 30.0  # Tiempo mínimo entre saludos para no ser invasivo
 LINE_Y = 240  # Línea virtual horizontal de cruce (mitad de cuadro 480p)
 
@@ -77,7 +80,12 @@ def run_vision_loop(show_window: bool = True, camera_index: int = 0):
                             counted_direction[p_id] = "IN"
                             print(f"\n[CONTEO ++] Persona #{p_id} cruzo la linea hacia ADENTRO (ENTRADA). Total IN: {total_in}, OUT: {total_out}")
                             try:
-                                httpx.post(PEOPLE_COUNT_URL, json={"direction": "IN", "id": p_id}, timeout=2.0)
+                                httpx.post(
+                                    PEOPLE_COUNT_URL,
+                                    json={"direction": "IN", "id": p_id},
+                                    headers=API_HEADERS,
+                                    timeout=2.0,
+                                )
                             except Exception:
                                 pass
                     # Cruce ascendente (hacia arriba): Salida
@@ -87,7 +95,12 @@ def run_vision_loop(show_window: bool = True, camera_index: int = 0):
                             counted_direction[p_id] = "OUT"
                             print(f"\n[CONTEO --] Persona #{p_id} cruzo la linea hacia AFUERA (SALIDA). Total IN: {total_in}, OUT: {total_out}")
                             try:
-                                httpx.post(PEOPLE_COUNT_URL, json={"direction": "OUT", "id": p_id}, timeout=2.0)
+                                httpx.post(
+                                    PEOPLE_COUNT_URL,
+                                    json={"direction": "OUT", "id": p_id},
+                                    headers=API_HEADERS,
+                                    timeout=2.0,
+                                )
                             except Exception:
                                 pass
 
@@ -123,7 +136,8 @@ def run_vision_loop(show_window: bool = True, camera_index: int = 0):
                         try:
                             resp = httpx.post(
                                 BOT_GREETING_URL,
-                                json={"device_id": "ESP32-TOTEM-01"},
+                                json={"device_id": DEVICE_ID},
+                                headers=API_HEADERS,
                                 timeout=3.0,
                             )
                             if resp.status_code == 200:

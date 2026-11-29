@@ -1,15 +1,16 @@
 # Pinout — VoloBot AI (ESP32, MicroPython)
 
-Cableado real (igual al del prototipo VoloBot-IA, sin botón: la activación es por
-voz, "Hey VoloBot"). Fase actual: **pantalla + micrófono únicamente** (todavía no
-hay altavoz). Firmware en MicroPython.
+Cableado del firmware MicroPython actual. El modo predeterminado es Push-to-Talk:
+se mantiene pulsado el botón mientras se habla. Fase actual: **pantalla, micrófono
+y botón** (todavía no hay altavoz).
 
 ## Componentes de esta fase
 1. ESP32 DevKit V1 (30/38 pines) o ESP32-S3, con MicroPython flasheado.
 2. Pantalla LCD TFT 1.3" IPS 240×240 (controlador ST7789, SPI de 7 pines, sin pin CS).
-3. Micrófono analógico MAX4466 en GPIO34 (igual que el prototipo VoloBot-IA). El código de audio está
+3. Micrófono analógico MAX4466 en GPIO34 o digital INMP441 en I2S. El código de audio está
    aislado con el patrón Adapter (`firmware/mic_base.py`, `mic_adc.py`, `mic_i2s.py`): cambiar de
    micrófono es cambiar `MIC_TYPE` en `config.py`, sin tocar el resto del firmware.
+4. Pulsador entre GPIO13 y GND, con pull-up interno (`BUTTON_PIN = 13`).
 
 ## Tabla de pines
 
@@ -31,6 +32,8 @@ hay altavoz). Firmware en MicroPython.
 | | SCK | GPIO 32 | BCLK |
 | | WS | GPIO 25 | LRCLK |
 | | SD | GPIO 33 | Datos del micrófono |
+| Pulsador | terminal 1 | GPIO 13 | Push-to-Talk, pull-up interno |
+| | terminal 2 | GND | El botón conecta GPIO13 a tierra al pulsarse |
 
 Los dos micrófonos pueden estar cableados a la vez (usan pines distintos); `MIC_TYPE` en
 `firmware/config.py` decide cuál se lee. Los módulos vienen sin pines: hay que soldarlos.
