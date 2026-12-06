@@ -79,7 +79,7 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-nPczCjzI2devNBz1zQrb}
       ELEVENLABS_MODEL_ID: ${ELEVENLABS_MODEL_ID:-eleven_turbo_v2_5}
-      APP_URL: http://localhost:${APP_PORT:-8001}
+      APP_URL: ${APP_URL:-http://localhost:${APP_PORT:-8001}}
       IOT_DEVICE_TOKEN: ${IOT_DEVICE_TOKEN:?Run ./start-local.sh to generate the local device token}
       IOT_DEVICE_ID: ${IOT_DEVICE_ID:-ESP32-TOTEM-01}
       PRIVACY_CONTACT_EMAIL: ${PRIVACY_CONTACT_EMAIL:-}
@@ -161,6 +161,12 @@ services:
       redis:
         condition: service_healthy
     profiles: ["integrations"]
+
+# Red con nombre fijo: un proxy HTTPS en otro compose (p. ej. ~/caddy en la EC2) puede unirse
+# como red externa `volito-net` y llegar al servicio `app` por nombre.
+networks:
+  default:
+    name: volito-net
 
 volumes:
   volito_postgres_data:

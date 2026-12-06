@@ -40,7 +40,11 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="DarkoSync Brain", 
     description="Microservicio de Ventas Asíncrono con RAG Triple Candado",
-    lifespan=lifespan
+    lifespan=lifespan,
+    # Sin documentación interactiva: el servidor es público y no debe publicar el mapa de la API.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 # Registramos Middleware de Rate Limiting y manejador de Errores
@@ -195,10 +199,11 @@ async def receive_whatsapp_message(request: Request):
     return {"status": "received"}
 
 
-@app.post("/chat/test")
+@app.post("/chat/test", dependencies=[Depends(verify_internal_token)])
 async def test_rag_deepseek(request: Request):
     """
     Endpoint de depuración: Llama directamente al procesador asíncrono evadiendo la Cola Redis.
+    Requiere el header X-Internal-Secret: gasta cuota de los LLM y puede crear pedidos pendientes.
     """
     body = await request.json()
     from services.chat_processor import ChatProcessor
