@@ -824,6 +824,7 @@ class VoiceService:
                 "message": spoken_message,
                 "intent": intent,
                 "items": items,
+                "tokens_used": tokens_used,
             }
         )
 
@@ -876,10 +877,11 @@ class VoiceService:
         speech_duration = len(pcm_bytes) / 32000.0 if pcm_bytes else 0.0
 
         # 2. Despachar imagen a la pantalla o estado SPEAKING simultáneamente con el inicio del audio
+        image_devices_notified = 0
         if visual_event:
             await iot_manager.broadcast_event(visual_event)
             if rgb565_bytes:
-                await iot_manager.send_image_to_devices(
+                image_devices_notified = await iot_manager.send_image_to_devices(
                     rgb565_bytes,
                     kind="qr" if visual_event.get("type") == "SHOW_QR" else "product",
                 )
@@ -915,6 +917,7 @@ class VoiceService:
             "intent": intent,
             "items": items,
             "visual_event": visual_event,
+            "image_devices_notified": image_devices_notified,
             "pcm_bytes_sent": len(pcm_bytes),
             "tokens_used": tokens_used,
         }

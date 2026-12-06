@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100" role="img" aria-labelledby="title desc">
+<title id="title">Red IoT VoloBot</title><desc id="desc">Pulsador, micrófonos, ESP32, pantalla, router, FastAPI, PostgreSQL, Redis, dashboard y cámara IP externa. El MAX4466 aporta referencia de ruido ambiente; VisionAI recibe video por RTSP y reporta eventos.</desc>
+<defs><marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#47758c"/></marker><marker id="arrow2" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#558269"/></marker><marker id="arrowStart" markerWidth="12" markerHeight="12" refX="2" refY="5" orient="auto"><path d="M10 0 L0 5 L10 10 Z" fill="#558269"/></marker></defs>
+<rect width="1600" height="1100" fill="#fff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24343d}.title{font-size:34px;font-weight:700}.sub{font-size:20px;fill:#61737d}.node{fill:#eef4f7;stroke:#49778e;stroke-width:2}.green{fill:#edf5ef;stroke:#648b70;stroke-width:2}.gold{fill:#f7f2e8;stroke:#a38a59;stroke-width:2}.purple{fill:#f1eef8;stroke:#79689e;stroke-width:2}.red{fill:#fbf0ef;stroke:#aa6b67;stroke-width:2}.head{font-size:24px;font-weight:700}.body{font-size:19px;fill:#465963}.edge{stroke:#47758c;stroke-width:4;fill:none;marker-end:url(#arrow)}.edge2{stroke:#558269;stroke-width:4;fill:none;marker-end:url(#arrow2)}.both{stroke:#558269;stroke-width:4;fill:none;marker-start:url(#arrowStart);marker-end:url(#arrow2)}.dashed{stroke:#a26b57;stroke-width:4;stroke-dasharray:10 8;fill:none;marker-end:url(#arrow)}.label{font-size:17px;fill:#435b66}.life{stroke:#aab8be;stroke-width:2;stroke-dasharray:8 8}.msg{stroke:#47758c;stroke-width:3;fill:none;marker-end:url(#arrow)}.ret{stroke:#558269;stroke-width:3;stroke-dasharray:8 6;fill:none;marker-end:url(#arrow2)}</style>
+<text class="title" x="70" y="65" text-anchor="start">Red IoT de VoloBot</text>
+<text class="sub" x="70" y="102" text-anchor="start">Diagrama basado en el bloque Mermaid de la Pregunta 2</text>
+<rect x="65" y="145" width="1470" height="300" rx="20" fill="#fbfcfd" stroke="#aebbc1" stroke-width="2" stroke-dasharray="10 7"/>
+<text class="head" x="95" y="180" text-anchor="start">Nodo IoT VoloBot</text>
+<rect class="node" x="100" y="230" width="245" height="120" rx="16"/><text class="head" x="222.5" y="272.0" text-anchor="middle" style="font-size:19px">Pulsador Push-to-Talk</text><text class="body" x="222.5" y="306.0" text-anchor="middle">GPIO13</text>
+<rect class="green" x="395" y="230" width="245" height="120" rx="16"/><text class="head" x="517.5" y="272.0" text-anchor="middle">INMP441: voz</text><text class="body" x="517.5" y="306.0" text-anchor="middle" style="font-size:16px">I2S: GPIO32, GPIO25, GPIO33</text>
+<rect class="purple" x="690" y="230" width="245" height="120" rx="16"/><text class="head" x="812.5" y="272.0" text-anchor="middle">ESP32</text><text class="body" x="812.5" y="306.0" text-anchor="middle">control del nodo</text>
+<rect class="gold" x="985" y="230" width="245" height="120" rx="16"/><text class="head" x="1107.5" y="272.0" text-anchor="middle">Pantalla ST7789</text><text class="body" x="1107.5" y="306.0" text-anchor="middle">SPI: GPIO18, GPIO23,</text><text class="body" x="1107.5" y="332.0" text-anchor="middle">GPIO21, GPIO27</text>
+<rect class="red" x="1280" y="230" width="220" height="120" rx="16"/><text class="head" x="1390.0" y="272.0" text-anchor="middle">MAX4466</text><text class="body" x="1390.0" y="306.0" text-anchor="middle">referencia ambiente</text><text class="body" x="1390.0" y="332.0" text-anchor="middle">ADC: GPIO34</text>
+<path class="edge" d="M345 272 H360 V205 H812 V230"/>
+<text class="label" x="520" y="198" text-anchor="middle">GPIO13</text>
+<path class="edge2" d="M640 305 H690"/>
+<text class="label" x="665" y="372" text-anchor="middle">I2S</text>
+<path class="edge" d="M935 272 H985"/>
+<text class="label" x="960" y="255" text-anchor="middle">SPI</text>
+<path class="dashed" d="M1280 320 V375 H935 V350"/>
+<text class="label" x="1090" y="400" text-anchor="middle">nivel de ruido</text>
+<rect class="green" x="150" y="545" width="300" height="130" rx="16"/><text class="head" x="300.0" y="592.0" text-anchor="middle">ESP32 del tótem</text><text class="body" x="300.0" y="626.0" text-anchor="middle">Wi-Fi / TCP-IP</text>
+<rect class="node" x="650" y="545" width="300" height="130" rx="16"/><text class="head" x="800.0" y="592.0" text-anchor="middle">Router o punto de acceso</text><text class="body" x="800.0" y="626.0" text-anchor="middle">red local</text>
+<rect class="purple" x="1150" y="545" width="350" height="130" rx="16"/><text class="head" x="1325.0" y="592.0" text-anchor="middle">Backend FastAPI</text><text class="body" x="1325.0" y="626.0" text-anchor="middle">procesa voz y envía respuestas</text>
+<path class="both" d="M450 605 H650"/>
+<text class="label" x="550" y="582" text-anchor="middle">Wi-Fi / TCP-IP</text>
+<path class="both" d="M950 605 H1150"/>
+<text class="label" x="1050" y="485" text-anchor="middle">WebSocket /ws/iot: header X-Device-Token + device_id</text><text class="label" x="1050" y="508" text-anchor="middle">WS local :8001 · WSS remoto :443</text>
+<rect class="purple" x="70" y="835" width="300" height="125" rx="16"/><text class="head" x="220.0" y="879.5" text-anchor="middle" style="font-size:21px">Dashboard web</text><text class="body" x="220.0" y="908" text-anchor="middle">HTML/CSS/JS en navegador</text><text class="body" x="220.0" y="934" text-anchor="middle" style="font-size:17px">HTTP + WebSocket monitor</text>
+<rect class="red" x="450" y="835" width="300" height="125" rx="16"/><text class="head" x="600.0" y="879.5" text-anchor="middle">Cámara IP + VisionAI</text><text class="body" x="600.0" y="913.5" text-anchor="middle">RTSP en LAN; HTTP solo eventos</text>
+<rect class="gold" x="900" y="835" width="280" height="125" rx="16"/><text class="head" x="1040.0" y="879.5" text-anchor="middle">PostgreSQL + pgvector</text><text class="body" x="1040.0" y="913.5" text-anchor="middle">SQL / consultas RAG</text>
+<rect class="gold" x="1240" y="835" width="280" height="125" rx="16"/><text class="head" x="1380.0" y="879.5" text-anchor="middle">Redis</text><text class="body" x="1380.0" y="913.5" text-anchor="middle">servicio interno</text>
+<path class="both" d="M220 835 V755 H1325 V675"/>
+<text class="label" x="740" y="744" text-anchor="middle">HTTP + WebSocket monitor</text>
+<path class="edge" d="M600 835 V780 H1410 V675"/>
+<text class="label" x="1005" y="805" text-anchor="middle">RTSP de cámara; HTTP solo eventos IN/OUT</text>
+<path class="edge2" d="M1240 675 V745 H1040 V835"/>
+<text class="label" x="1115" y="770" text-anchor="middle">SQL / RAG</text>
+<path class="both" d="M1400 675 V835"/>
+<text class="label" x="1450" y="770" text-anchor="middle">interno</text>
+<text class="body" x="70" y="1035" text-anchor="start">El ESP32 no se conecta directamente a las bases de datos. En remoto, el WebSocket protegido usa WSS en el puerto 443.</text>
+</svg>

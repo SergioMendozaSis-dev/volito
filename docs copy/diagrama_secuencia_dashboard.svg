@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="900" viewBox="0 0 1500 900" role="img" aria-labelledby="title desc">
+<title id="title">Secuencia de actualización del dashboard</title><desc id="desc">Dashboard Angular solicita métricas y conteo a FastAPI; FastAPI consulta PostgreSQL; un evento IoT llega por WebSocket. El sondeo se repite cada ocho segundos.</desc>
+<defs><marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#47758c"/></marker><marker id="arrow2" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#558269"/></marker><marker id="arrowStart" markerWidth="12" markerHeight="12" refX="2" refY="5" orient="auto"><path d="M10 0 L0 5 L10 10 Z" fill="#558269"/></marker></defs>
+<rect width="1500" height="900" fill="#fff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24343d}.title{font-size:34px;font-weight:700}.sub{font-size:20px;fill:#61737d}.node{fill:#eef4f7;stroke:#49778e;stroke-width:2}.green{fill:#edf5ef;stroke:#648b70;stroke-width:2}.gold{fill:#f7f2e8;stroke:#a38a59;stroke-width:2}.purple{fill:#f1eef8;stroke:#79689e;stroke-width:2}.red{fill:#fbf0ef;stroke:#aa6b67;stroke-width:2}.head{font-size:24px;font-weight:700}.body{font-size:19px;fill:#465963}.edge{stroke:#47758c;stroke-width:4;fill:none;marker-end:url(#arrow)}.edge2{stroke:#558269;stroke-width:4;fill:none;marker-end:url(#arrow2)}.both{stroke:#558269;stroke-width:4;fill:none;marker-start:url(#arrowStart);marker-end:url(#arrow2)}.dashed{stroke:#a26b57;stroke-width:4;stroke-dasharray:10 8;fill:none;marker-end:url(#arrow)}.label{font-size:17px;fill:#435b66}.life{stroke:#aab8be;stroke-width:2;stroke-dasharray:8 8}.msg{stroke:#47758c;stroke-width:3;fill:none;marker-end:url(#arrow)}.ret{stroke:#558269;stroke-width:3;stroke-dasharray:8 6;fill:none;marker-end:url(#arrow2)}</style>
+<text class="title" x="65" y="65" text-anchor="start">Secuencia de actualización del dashboard</text>
+<text class="sub" x="65" y="102" text-anchor="start">Bloque Mermaid de eventos en vivo del punto 6</text>
+<rect class="node" x="30" y="145" width="240" height="70" rx="12"/>
+<text class="head" x="150" y="188" text-anchor="middle">Dashboard Angular</text>
+<line class="life" x1="150" y1="215" x2="150" y2="800"/>
+<rect class="node" x="330" y="145" width="240" height="70" rx="12"/>
+<text class="head" x="450" y="188" text-anchor="middle">FastAPI</text>
+<line class="life" x1="450" y1="215" x2="450" y2="800"/>
+<rect class="node" x="630" y="145" width="240" height="70" rx="12"/>
+<text class="head" x="750" y="188" text-anchor="middle">PostgreSQL</text>
+<line class="life" x1="750" y1="215" x2="750" y2="800"/>
+<rect class="node" x="930" y="145" width="240" height="70" rx="12"/>
+<text class="head" x="1050" y="188" text-anchor="middle">WebSocket IoT</text>
+<line class="life" x1="1050" y1="215" x2="1050" y2="800"/>
+<path class="msg" d="M150 285 H450"/>
+<text class="label" x="300.0" y="274" text-anchor="middle">GET /iot/dashboard/metrics</text>
+<path class="msg" d="M450 353 H750"/>
+<text class="label" x="600.0" y="342" text-anchor="middle">Consultar ventas, leads, mensajes y catálogo</text>
+<path class="ret" d="M750 421 H450"/>
+<text class="label" x="600.0" y="410" text-anchor="middle">Filas agregadas</text>
+<path class="ret" d="M450 489 H150"/>
+<text class="label" x="300.0" y="478" text-anchor="middle">KPI, serie semanal, embudo y alertas</text>
+<path class="msg" d="M150 557 H450"/>
+<text class="label" x="300.0" y="546" text-anchor="middle">GET /iot/events/people-count</text>
+<path class="ret" d="M450 625 H150"/>
+<text class="label" x="300.0" y="614" text-anchor="middle">Entradas, salidas y ocupación</text>
+<path class="ret" d="M1050 693 H150"/>
+<text class="label" x="600.0" y="682" text-anchor="middle">Evento en vivo del tótem</text>
+<text class="body" x="65" y="850" text-anchor="start">Nota: el sondeo de métricas se repite cada 8 segundos.</text>
+</svg>

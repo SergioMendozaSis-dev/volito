@@ -1,6 +1,10 @@
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: volitobot-postgres:local
+    build:
+      context: ./backend/db
+      dockerfile: Dockerfile.postgres
+    entrypoint: ["/bin/sh", "/bootstrap/postgres-tls-entrypoint.sh"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-volito}
@@ -10,6 +14,9 @@ services:
       - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - volito_postgres_data:/var/lib/postgresql/data
+      - volito_postgres_tls_public:/var/lib/postgresql/tls-public
+      - volito_postgres_tls_private:/var/lib/postgresql/tls-private
+      - ./backend/db/postgres-tls-entrypoint.sh:/bootstrap/postgres-tls-entrypoint.sh:ro
       - ./backend/db/init-local.sql:/docker-entrypoint-initdb.d/01-init-local.sql:ro
       - ./backend/db/002_iot_schema.sql:/docker-entrypoint-initdb.d/02-iot-schema.sql:ro
     healthcheck:
@@ -36,12 +43,17 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${POSTGRES_USER:-volito}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./start-local.sh to generate the local database password}
+      PGSSLMODE: verify-full
+      PGSSLROOTCERT: /run/postgres-tls/server.crt
       APP_DB_USER: ${APP_DB_USER:-volito_app}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run ./start-local.sh to generate the local app password}
     volumes:
       - ./backend/db/bootstrap_runtime_role.sh:/bootstrap/bootstrap_runtime_role.sh:ro
       - ./backend/db/bootstrap_runtime_role.sql:/bootstrap/bootstrap_runtime_role.sql:ro
       - ./backend/db/002_iot_schema.sql:/migrations/002_iot_schema.sql:ro
+      - ./backend/db/003_iot_rls.sql:/migrations/003_iot_rls.sql:ro
+      - ./backend/db/004_ambient_noise_measurement.sql:/migrations/004_ambient_noise_measurement.sql:ro
+      - volito_postgres_tls_public:/run/postgres-tls:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -55,8 +67,8 @@ services:
     restart: unless-stopped
     environment: &backend-environment
       PORT: 8000
-      ECOMMERCE_DB_URL: postgresql://${APP_DB_USER:-volito_app}:${APP_DB_PASSWORD:?Run ./start-local.sh to generate the local app password}@postgres:5432/ecommerce_db
-      BOT_RAG_DB_URL: postgresql://${APP_DB_USER:-volito_app}:${APP_DB_PASSWORD:?Run ./start-local.sh to generate the local app password}@postgres:5432/bot_rag_db
+      ECOMMERCE_DB_URL: "postgresql://${APP_DB_USER:-volito_app}:${APP_DB_PASSWORD:?Run ./start-local.sh to generate the local app password}@postgres:5432/ecommerce_db?sslmode=verify-full&sslrootcert=/run/postgres-tls/server.crt"
+      BOT_RAG_DB_URL: "postgresql://${APP_DB_USER:-volito_app}:${APP_DB_PASSWORD:?Run ./start-local.sh to generate the local app password}@postgres:5432/bot_rag_db?sslmode=verify-full&sslrootcert=/run/postgres-tls/server.crt"
       REDIS_URL: redis://redis:6379/0
       LOCAL_EMBEDDING_MODEL: all-MiniLM-L6-v2
       WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
@@ -70,6 +82,7 @@ services:
       APP_URL: http://localhost:${APP_PORT:-8001}
       IOT_DEVICE_TOKEN: ${IOT_DEVICE_TOKEN:?Run ./start-local.sh to generate the local device token}
       IOT_DEVICE_ID: ${IOT_DEVICE_ID:-ESP32-TOTEM-01}
+      PRIVACY_CONTACT_EMAIL: ${PRIVACY_CONTACT_EMAIL:-}
       BNB_ENVIRONMENT: ${BNB_ENVIRONMENT:-sandbox}
       BNB_MOCK_MODE: ${BNB_MOCK_MODE:-true}
       BNB_ACCOUNT_ID: ${BNB_ACCOUNT_ID:-}
@@ -86,10 +99,12 @@ services:
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME:-admin}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:?Run ./start-local.sh to generate the local dashboard password}
       DASHBOARD_SECRET_KEY: ${DASHBOARD_SECRET_KEY:?Run ./start-local.sh to generate the dashboard signing key}
-      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
-      CLOUDINARY_UPLOAD_PRESET: ${CLOUDINARY_UPLOAD_PRESET:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-dikmdnsxy}
+      CLOUDINARY_UPLOAD_PRESET: ${CLOUDINARY_UPLOAD_PRESET:-gymcontrol_unsigned}
     ports:
       - "${APP_BIND_HOST:-0.0.0.0}:${APP_PORT:-8001}:8000"
+    volumes:
+      - volito_postgres_tls_public:/run/postgres-tls:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,6 +119,30 @@ services:
       retries: 10
       start_period: 60s
 
+  vision:
+    build:
+      context: ./vision_ai
+      dockerfile: Dockerfile
+    image: volitobot-vision:local
+    profiles: ["camera"]
+    restart: "on-failure:5"
+    environment:
+      DARKOSYNC_API_BASE_URL: http://app:8000
+      IOT_DEVICE_TOKEN: ${IOT_DEVICE_TOKEN:-}
+      IOT_DEVICE_ID: ${IOT_DEVICE_ID:-ESP32-TOTEM-01}
+      VISION_CAMERA_SOURCE: ${VISION_CAMERA_SOURCE:-}
+      VISION_PREVIEW_ENABLED: ${VISION_PREVIEW_ENABLED:-true}
+      VISION_PREVIEW_FPS: ${VISION_PREVIEW_FPS:-12}
+    command:
+      - sh
+      - -c
+      - >-
+        test -n "$${VISION_CAMERA_SOURCE}" || (echo 'Configura VISION_CAMERA_SOURCE con la URL de la cámara IP en .env' >&2; exit 2);
+        exec python run_camera.py --no-window
+    depends_on:
+      app:
+        condition: service_healthy
+
   worker:
     image: volitobot-backend:local
     build:
@@ -112,6 +151,8 @@ services:
     command: ["python", "main_worker.py"]
     restart: unless-stopped
     environment: *backend-environment
+    volumes:
+      - volito_postgres_tls_public:/run/postgres-tls:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -123,3 +164,5 @@ services:
 
 volumes:
   volito_postgres_data:
+  volito_postgres_tls_public:
+  volito_postgres_tls_private:

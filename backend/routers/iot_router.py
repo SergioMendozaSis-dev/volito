@@ -4,12 +4,14 @@ import hmac
 import httpx
 import json
 import logging
+import math
+import re
 import secrets as secrets_mod
 import time
 import uuid as uuid_lib
 from urllib.parse import urlsplit
-from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Literal
 
@@ -22,7 +24,9 @@ from services.dashboard_service import DashboardService
 from services.image_optimizer import ImageOptimizer
 from services.iot_manager import iot_manager
 from repositories.iot_data_repository import IoTDataRepository
+from services.privacy_policy import get_privacy_policy_html
 from services.voice_service import VoiceService
+from services.vision_stream import vision_frame_store
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +34,11 @@ router = APIRouter(tags=["IoT Gateway"])
 
 SESSION_COOKIE_NAME = "darkosync_session"
 SESSION_MAX_AGE_SECONDS = 60 * 60 * 12  # 12 horas
+CSRF_COOKIE_NAME = "XSRF-TOKEN"
+
+
+def _constant_time_equal(value: str, expected: str) -> bool:
+    return secrets_mod.compare_digest(value.encode("utf-8"), expected.encode("utf-8"))
 
 
 class PeopleCountPayload(BaseModel):
@@ -43,6 +52,12 @@ class PeopleCountPayload(BaseModel):
         max_length=80,
         pattern=r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}$",
     )
+
+
+class VisionPreviewPayload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
 
 
 def _create_session_signature(username: str, timestamp: int) -> str:
@@ -63,7 +78,7 @@ def _validate_session_cookie(cookie_val: str | None) -> bool:
         if time.time() - ts > SESSION_MAX_AGE_SECONDS or time.time() < ts - 60:
             return False
         expected_sig = _create_session_signature(username, ts)
-        return secrets_mod.compare_digest(sig, expected_sig)
+        return _constant_time_equal(sig, expected_sig)
     except Exception:
         return False
 
@@ -74,10 +89,129 @@ def _has_dashboard_session(request: Request) -> bool:
 
 def _validate_dashboard_origin(request: Request) -> None:
     origin = request.headers.get("origin")
-    expected_host = (request.headers.get("host") or "").strip().lower()
-    origin_host = urlsplit(origin).netloc.lower() if origin else ""
-    if not expected_host or origin_host != expected_host:
+    origin_parts = urlsplit(origin or "")
+    expected_parts = urlsplit(_build_base_url(request))
+    if (
+        not expected_parts.scheme
+        or not expected_parts.netloc
+        or origin_parts.scheme.lower() != expected_parts.scheme.lower()
+        or origin_parts.netloc.lower() != expected_parts.netloc.lower()
+        or origin_parts.path
+        or origin_parts.query
+        or origin_parts.fragment
+    ):
         raise HTTPException(status_code=403, detail="Origen no permitido para esta sesión")
+
+
+def _csrf_signature(context: str, nonce: str) -> str:
+    secret = settings.DASHBOARD_SECRET_KEY.encode("ascii")
+    message = f"csrf:{context}:{nonce}".encode()
+    return hmac.new(secret, message, hashlib.sha256).hexdigest()
+
+
+def _new_csrf_token(context: str) -> str:
+    nonce = secrets_mod.token_urlsafe(32)
+    return f"{nonce}.{_csrf_signature(context, nonce)}"
+
+
+def _csrf_cookie_is_valid(request: Request, context: str) -> bool:
+    token = request.cookies.get(CSRF_COOKIE_NAME) or ""
+    nonce, separator, signature = token.partition(".")
+    return bool(
+        separator
+        and nonce
+        and signature
+        and _constant_time_equal(signature, _csrf_signature(context, nonce))
+    )
+
+
+def _csrf_token_is_valid(request: Request, context: str, submitted_token: str | None = None) -> bool:
+    cookie_token = request.cookies.get(CSRF_COOKIE_NAME) or ""
+    header_token = request.headers.get("X-XSRF-TOKEN") or submitted_token or ""
+    if not cookie_token or not header_token or not _constant_time_equal(cookie_token, header_token):
+        return False
+    return _csrf_cookie_is_valid(request, context)
+
+
+def _request_is_secure(request: Request) -> bool:
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().lower()
+    return request.url.scheme == "https" or forwarded_proto == "https"
+
+
+def _set_csrf_cookie(response: Response, request: Request, context: str) -> str:
+    token = _new_csrf_token(context)
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=token,
+        max_age=SESSION_MAX_AGE_SECONDS,
+        httponly=False,
+        samesite="strict",
+        secure=_request_is_secure(request),
+        path="/",
+    )
+    return token
+
+
+def _dashboard_security_headers(request: Request, nonce: str) -> dict[str, str]:
+    base = urlsplit(_build_base_url(request))
+    ws_scheme = "wss" if base.scheme == "https" else "ws"
+    ws_origin = f"{ws_scheme}://{base.netloc}"
+    return {
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Permitted-Cross-Domain-Policies": "none",
+        "Permissions-Policy": "microphone=(self), camera=(), geolocation=()",
+        "Content-Security-Policy": (
+            f"default-src 'self'; script-src 'self'; script-src-attr 'none'; "
+            f"style-src 'self' 'nonce-{nonce}'; style-src-attr 'none'; "
+            "img-src 'self' data: blob: https:; font-src 'self' data:; "
+            f"connect-src 'self' {ws_origin} https://api.cloudinary.com; "
+            "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        ),
+    }
+
+
+def _prepare_html_response(request: Request, html: str, csrf_context: str) -> HTMLResponse:
+    nonce = secrets_mod.token_urlsafe(32)
+    csrf_token = request.cookies.get(CSRF_COOKIE_NAME) or ""
+    if not _csrf_cookie_is_valid(request, csrf_context):
+        csrf_token = _new_csrf_token(csrf_context)
+    html = re.sub(
+        r"<style(?=[\s>])",
+        f'<style nonce="{nonce}"',
+        html,
+    )
+    html = html.replace("__CSRF_TOKEN__", csrf_token)
+    response = HTMLResponse(
+        content=html,
+        status_code=200,
+        headers=_dashboard_security_headers(request, nonce),
+    )
+    if request.cookies.get(CSRF_COOKIE_NAME) != csrf_token:
+        response.set_cookie(
+            key=CSRF_COOKIE_NAME,
+            value=csrf_token,
+            max_age=SESSION_MAX_AGE_SECONDS,
+            httponly=False,
+            samesite="strict",
+            secure=_request_is_secure(request),
+            path="/",
+        )
+    return response
+
+
+def _prepare_public_html_response(request: Request, html: str) -> HTMLResponse:
+    nonce = secrets_mod.token_urlsafe(32)
+    html = re.sub(r"<style(?=[\s>])", f'<style nonce="{nonce}"', html)
+    return HTMLResponse(
+        content=html,
+        status_code=200,
+        headers=_dashboard_security_headers(request, nonce),
+    )
 
 
 def verify_dashboard_session(request: Request) -> None:
@@ -86,6 +220,9 @@ def verify_dashboard_session(request: Request) -> None:
         raise HTTPException(status_code=401, detail="Se requiere una sesión válida del dashboard")
     if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
         _validate_dashboard_origin(request)
+        session_cookie = request.cookies.get(SESSION_COOKIE_NAME) or ""
+        if not _csrf_token_is_valid(request, f"session:{session_cookie}"):
+            raise HTTPException(status_code=403, detail="Token CSRF inválido o vencido")
 
 
 def verify_iot_token(request: Request) -> None:
@@ -150,6 +287,20 @@ async def get_iot_dashboard_metrics(request: Request, range: str = "7d", totem: 
     )
 
 
+@router.get("/iot/dashboard/temperature-history", dependencies=[Depends(verify_dashboard_session)])
+async def get_iot_temperature_history(minutes: int = Query(default=60, ge=5, le=1440)):
+    """Returns persisted ESP32 temperature samples for the dashboard chart."""
+    try:
+        samples = await IoTDataRepository.get_temperature_history(
+            db.ecommerce_pool,
+            minutes=minutes,
+        )
+    except Exception as exc:
+        logger.exception("No se pudo consultar el historial de temperatura IoT")
+        raise HTTPException(status_code=503, detail="No se pudo consultar el historial térmico") from exc
+    return {"status": "ok", "minutes": minutes, "samples": samples}
+
+
 @router.get("/iot/login", response_class=HTMLResponse)
 async def login_page(request: Request):
     """
@@ -157,7 +308,14 @@ async def login_page(request: Request):
     """
     if _has_dashboard_session(request):
         return RedirectResponse(url="/iot/dashboard", status_code=303)
-    return HTMLResponse(content=get_darkosync_login_html(), status_code=200)
+    login_html = get_darkosync_login_html()
+    return _prepare_html_response(request, login_html, "anonymous")
+
+
+@router.get("/iot/privacy", response_class=HTMLResponse)
+async def privacy_policy_page(request: Request):
+    """Publica la política de privacidad desde la aplicación, también antes del login."""
+    return _prepare_public_html_response(request, get_privacy_policy_html())
 
 
 @router.post("/iot/login")
@@ -166,20 +324,27 @@ async def login_submit(request: Request):
     """
     Valida credenciales de acceso para compañeros / administradores y emite cookie de sesión HttpOnly.
     """
-    try:
-        form = await request.form()
-        username = str(form.get("username", "")).strip()
-        password = str(form.get("password", "")).strip()
-    except Exception:
-        username, password = "", ""
-
     _validate_dashboard_origin(request)
+    content_type = (request.headers.get("content-type") or "").lower()
+    is_json_request = "application/json" in content_type
+    try:
+        payload = await request.json() if is_json_request else await request.form()
+    except Exception:
+        payload = {}
+    if not hasattr(payload, "get"):
+        payload = {}
+    submitted_csrf = str(payload.get("csrf_token", ""))
+    if not _csrf_token_is_valid(request, "anonymous", submitted_csrf):
+        raise HTTPException(status_code=403, detail="Token CSRF inválido o vencido")
+
+    username = str(payload.get("username", "")).strip()
+    password = str(payload.get("password", ""))
 
     expected_user = settings.DASHBOARD_USERNAME or "admin"
     expected_pass = settings.DASHBOARD_PASSWORD
 
-    is_valid_user = secrets_mod.compare_digest(username.lower(), expected_user.lower())
-    is_valid_pass = secrets_mod.compare_digest(password, expected_pass)
+    is_valid_user = _constant_time_equal(username.lower(), expected_user.lower())
+    is_valid_pass = _constant_time_equal(password, expected_pass)
 
     if is_valid_user and is_valid_pass:
         ts = int(time.time())
@@ -187,34 +352,47 @@ async def login_submit(request: Request):
         sig = _create_session_signature(user_id, ts)
         cookie_val = f"{user_id}:{ts}:{sig}"
 
-        response = RedirectResponse(url="/iot/dashboard", status_code=303)
-        forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().lower()
-        is_secure = request.url.scheme == "https" or forwarded_proto == "https"
+        response = (
+            JSONResponse({"status": "ok"}, status_code=200, headers={"Cache-Control": "no-store"})
+            if is_json_request
+            else RedirectResponse(url="/iot/dashboard", status_code=303, headers={"Cache-Control": "no-store"})
+        )
         response.set_cookie(
             key=SESSION_COOKIE_NAME,
             value=cookie_val,
             max_age=SESSION_MAX_AGE_SECONDS,
             httponly=True,
             samesite="strict",
-            secure=is_secure,
+            secure=_request_is_secure(request),
             path="/",
         )
+        _set_csrf_cookie(response, request, f"session:{cookie_val}")
         logger.info(f"Sesión del Dashboard iniciada correctamente para usuario: '{user_id}'")
         return response
 
-    return HTMLResponse(
-        content=get_darkosync_login_html(error_message="Credenciales incorrectas. Verifica tu usuario y contraseña."),
-        status_code=401,
+    if is_json_request:
+        return JSONResponse(
+            {"detail": "Credenciales incorrectas. Verifica tu usuario y contraseña."},
+            status_code=401,
+            headers={"Cache-Control": "no-store"},
+        )
+    response = _prepare_html_response(
+        request,
+        get_darkosync_login_html(error_message="Credenciales incorrectas. Verifica tu usuario y contraseña."),
+        "anonymous",
     )
+    response.status_code = 401
+    return response
 
 
-@router.get("/iot/logout")
+@router.post("/iot/logout", dependencies=[Depends(verify_dashboard_session)])
 async def logout():
     """
     Cierra la sesión y elimina la cookie de autenticación.
     """
-    response = RedirectResponse(url="/iot/login", status_code=303)
-    response.delete_cookie(key=SESSION_COOKIE_NAME)
+    response = JSONResponse({"status": "logged_out"}, status_code=200, headers={"Cache-Control": "no-store"})
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    response.delete_cookie(key=CSRF_COOKIE_NAME, path="/")
     return response
 
 
@@ -227,22 +405,33 @@ async def iot_executive_dashboard(request: Request):
     if not _has_dashboard_session(request):
         return RedirectResponse(url="/iot/login", status_code=303)
 
-    html_content = get_darkosync_dashboard_html(token="")
-    return HTMLResponse(
-        content=html_content,
-        status_code=200,
-        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY"},
+    session_cookie = request.cookies.get(SESSION_COOKIE_NAME) or ""
+    return _prepare_html_response(
+        request,
+        get_darkosync_dashboard_html(token=""),
+        f"session:{session_cookie}",
     )
 
 
 @router.websocket("/ws/iot")
 async def iot_websocket_endpoint(websocket: WebSocket):
     """
-    Canal WebSocket bidireccional para el hardware ESP32-S3 y monitores de simulación.
+    Canal WebSocket bidireccional para el hardware ESP32 y monitores de simulación.
     """
     client_role = (websocket.query_params.get("role") or "").lower().strip()
     if client_role == "monitor":
-        if not _validate_session_cookie(websocket.cookies.get(SESSION_COOKIE_NAME)):
+        origin_parts = urlsplit(websocket.headers.get("origin") or "")
+        expected_parts = urlsplit(_build_ws_base_url(websocket))
+        if (
+            not _validate_session_cookie(websocket.cookies.get(SESSION_COOKIE_NAME))
+            or not expected_parts.scheme
+            or not expected_parts.netloc
+            or origin_parts.scheme.lower() != expected_parts.scheme.lower()
+            or origin_parts.netloc.lower() != expected_parts.netloc.lower()
+            or origin_parts.path
+            or origin_parts.query
+            or origin_parts.fragment
+        ):
             await websocket.close(code=1008)
             return
     elif client_role == "device":
@@ -279,6 +468,14 @@ async def iot_websocket_endpoint(websocket: WebSocket):
         await websocket.send_text(
             json.dumps({"type": "STATE", "state": "IDLE", "mood": "neutral"}, ensure_ascii=False)
         )
+        if is_device:
+            try:
+                counts = await IoTDataRepository.get_people_counts(db.ecommerce_pool)
+                await websocket.send_text(
+                    json.dumps({"type": "PEOPLE_COUNT_UPDATED", **counts}, ensure_ascii=False)
+                )
+            except Exception:
+                logger.exception("No se pudo sincronizar el aforo al conectar el nodo %s", device_id)
 
         while True:
             msg = await websocket.receive()
@@ -379,6 +576,67 @@ async def iot_websocket_endpoint(websocket: WebSocket):
                     await websocket.send_text(
                         json.dumps({"type": "PONG"}, ensure_ascii=False)
                     )
+                elif action == "AMBIENT_NOISE_LIVE":
+                    if not is_device:
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "Telemetría solo permitida desde dispositivos"})
+                        )
+                        continue
+
+                    ambient_noise = data.get("ambient_noise")
+                    noise_gate_threshold = data.get("noise_gate_threshold")
+                    if (
+                        type(ambient_noise) is not int
+                        or not 0 <= ambient_noise <= 65535
+                        or type(noise_gate_threshold) is not int
+                        or not 0 <= noise_gate_threshold <= 65535
+                    ):
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "Lectura de ruido inválida"}, ensure_ascii=False)
+                        )
+                        continue
+
+                    if not iot_manager.update_live_noise(
+                        client_id,
+                        device_id,
+                        ambient_noise,
+                        noise_gate_threshold,
+                    ):
+                        continue
+
+                    await iot_manager.broadcast_to_monitors({
+                        "type": "AMBIENT_NOISE_LIVE",
+                        "device_id": device_id,
+                        "ambient_noise": ambient_noise,
+                        "noise_gate_threshold": noise_gate_threshold,
+                    })
+                elif action == "TEMPERATURE_LIVE":
+                    if not is_device:
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "Telemetría solo permitida desde dispositivos"})
+                        )
+                        continue
+
+                    temperature = data.get("temperature")
+                    if (
+                        type(temperature) not in (int, float)
+                        or not math.isfinite(temperature)
+                        or not -40 <= temperature <= 125
+                    ):
+                        await websocket.send_text(
+                            json.dumps({"type": "ERROR", "detail": "Lectura térmica inválida"}, ensure_ascii=False)
+                        )
+                        continue
+
+                    iot_manager.update_live_temperature(client_id, device_id, float(temperature))
+                    await iot_manager.broadcast_to_monitors({
+                        "type": "TEMPERATURE_LIVE",
+                        "device_id": device_id,
+                        "temperature": float(temperature),
+                    })
+                    await websocket.send_text(
+                        json.dumps({"type": "TEMPERATURE_ACK", "status": "received"}, ensure_ascii=False)
+                    )
                 elif action == "TELEMETRY":
                     if not is_device:
                         await websocket.send_text(
@@ -387,7 +645,7 @@ async def iot_websocket_endpoint(websocket: WebSocket):
                         continue
                     telemetry = {
                         key: data.get(key)
-                        for key in ("temperature", "wifi_rssi", "free_heap", "audio_peak")
+                        for key in ("temperature", "wifi_rssi", "free_heap", "audio_peak", "ambient_noise")
                         if data.get(key) is not None
                     }
                     try:
@@ -593,6 +851,7 @@ async def simulate_iot_event(
     """
     event_key = event_name.lower().strip()
     base_url = _build_base_url(request)
+    image_devices_notified = 0
 
     if event_key == "idle":
         payload = {"type": "STATE", "state": "IDLE", "mood": "neutral"}
@@ -667,7 +926,7 @@ async def simulate_iot_event(
         count = await iot_manager.broadcast_event(payload)
         try:
             prod_rgb = ImageOptimizer.create_product_rgb565(name=name, price=price_val, slug=slug_val)
-            asyncio.create_task(iot_manager.send_image_to_devices(prod_rgb, kind="product"))
+            image_devices_notified = await iot_manager.send_image_to_devices(prod_rgb, kind="product")
         except Exception as exc:
             logger.warning(f"Error generando RGB565 en simulación de producto: {exc}")
 
@@ -710,7 +969,7 @@ async def simulate_iot_event(
                 order_id=order_id,
                 base64_png=qr_record.get("qr_image_base64"),
             )
-            asyncio.create_task(iot_manager.send_image_to_devices(qr_rgb, kind="qr"))
+            image_devices_notified = await iot_manager.send_image_to_devices(qr_rgb, kind="qr")
         except Exception as exc:
             logger.warning(f"Error generando RGB565 en simulación de QR: {exc}")
 
@@ -733,6 +992,7 @@ async def simulate_iot_event(
         "status": "ok",
         "event": event_key,
         "clients_notified": count,
+        "image_devices_notified": image_devices_notified,
         "payload": payload,
     }
 
@@ -896,6 +1156,68 @@ async def get_people_count():
         logger.exception("No se pudo consultar el historial de conteo IoT")
         raise HTTPException(status_code=503, detail="No se pudo consultar el conteo IoT") from exc
     return {"status": "success", "data": counts}
+
+
+@router.post("/iot/vision/frame", status_code=204)
+async def publish_vision_frame(request: Request, _authorized: None = Depends(verify_iot_token)):
+    """Accept one small JPEG from VisionAI; it is kept in memory and never persisted."""
+    if (request.headers.get("content-type") or "").split(";", 1)[0].strip().lower() != "image/jpeg":
+        raise HTTPException(status_code=415, detail="Se requiere una imagen JPEG")
+
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > 300_000:
+                raise HTTPException(status_code=413, detail="El cuadro supera el límite permitido")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Content-Length inválido") from exc
+
+    chunks: list[bytes] = []
+    total_size = 0
+    async for chunk in request.stream():
+        total_size += len(chunk)
+        if total_size > 300_000:
+            raise HTTPException(status_code=413, detail="El cuadro supera el límite permitido")
+        chunks.append(chunk)
+    frame = b"".join(chunks)
+    if len(frame) < 4 or not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9"):
+        raise HTTPException(status_code=400, detail="El cuadro JPEG no es válido")
+
+    await vision_frame_store.publish(frame)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/iot/vision/preview", dependencies=[Depends(verify_dashboard_session)])
+async def set_vision_preview(data: VisionPreviewPayload):
+    """Open or close a short camera-preview lease controlled by the dashboard session."""
+    await vision_frame_store.request_preview(data.enabled)
+    return {"enabled": data.enabled}
+
+
+@router.get("/iot/vision/preview/status")
+async def get_vision_preview_status(_authorized: None = Depends(verify_iot_token)):
+    """Tell the authenticated VisionAI worker whether an operator requested a live preview."""
+    return {"enabled": await vision_frame_store.preview_requested()}
+
+
+@router.get("/iot/vision/frame", dependencies=[Depends(verify_dashboard_session)])
+async def get_latest_vision_frame():
+    """Return the latest fresh annotated JPEG to an authenticated dashboard session."""
+    latest = await vision_frame_store.latest()
+    if latest is None:
+        return Response(status_code=204, headers={"Cache-Control": "private, no-store"})
+
+    sequence, frame = latest
+    return Response(
+        content=frame,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "private, no-store",
+            "Pragma": "no-cache",
+            "X-Frame-Sequence": str(sequence),
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.get("/iot/simulator")

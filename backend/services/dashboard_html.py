@@ -25,11 +25,9 @@ def get_darkosync_login_html(error_message: str | None = None) -> str:
     """
     from html import escape
 
-    error_html = ""
     safe_error_message = escape(error_message, quote=True) if error_message else ""
-    if error_message:
-        error_html = f"""
-        <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 12px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+    error_html = f"""
+        <div id="login-error" class="login-error" role="alert" aria-live="polite" hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
             <span>{safe_error_message}</span>
         </div>
@@ -41,9 +39,6 @@ def get_darkosync_login_html(error_message: str | None = None) -> str:
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acceso — DarkoSync IoT</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <style>
         :root {{
             --bg-base: #070a0e;
@@ -174,6 +169,21 @@ def get_darkosync_login_html(error_message: str | None = None) -> str:
             font-size: 12px;
             color: #4b5d6e;
         }}
+        .footer-note a {{ color: var(--primary); text-decoration: none; }}
+        .footer-note a:hover {{ text-decoration: underline; }}
+        .login-error {{
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #f87171;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }}
+        .login-error[hidden] {{ display: none; }}
     </style>
 </head>
 <body>
@@ -194,6 +204,7 @@ def get_darkosync_login_html(error_message: str | None = None) -> str:
         {error_html}
 
         <form method="POST" action="/iot/login">
+            <input type="hidden" name="csrf_token" value="__CSRF_TOKEN__">
             <div class="form-group">
                 <label class="form-label" for="username">Usuario</label>
                 <input class="form-input" type="text" id="username" name="username" placeholder="admin" required autofocus autocomplete="username">
@@ -208,7 +219,8 @@ def get_darkosync_login_html(error_message: str | None = None) -> str:
             </button>
         </form>
 
-        <p class="footer-note">Protegido por Traefik Reverse Proxy & Cookie de Sesión Cifrada.</p>
+        <p class="footer-note">Protegido por sesión firmada y controles de origen. <a href="/iot/privacy">Política de privacidad</a></p>
     </div>
+    <script src="/static/js/dashboard-security.js" defer></script>
 </body>
 </html>"""

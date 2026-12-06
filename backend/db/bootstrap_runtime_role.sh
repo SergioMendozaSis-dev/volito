@@ -35,4 +35,4 @@ psql \
     --set owner_user="$POSTGRES_USER" \
     --file /bootstrap/bootstrap_runtime_role.sql
 
-echo "Database schema migrated; least-privilege application role is ready."
+echo "Database schema migrated; least-privilege roles and IoT RLS policies are ready."

@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import secrets
+import time
 import uuid
 from array import array
 from typing import Dict
@@ -15,7 +16,7 @@ MAX_AUDIO_BUFFER_BYTES = 1024 * 1024
 
 class IoTConnectionManager:
     """
-    Gestor de conexiones WebSocket para dispositivos físicos ESP32-S3 y monitores de simulación.
+    Gestor de conexiones WebSocket para dispositivos ESP32 y monitores de simulación.
     """
 
     def __init__(self) -> None:
@@ -23,6 +24,7 @@ class IoTConnectionManager:
         self.monitor_connections: Dict[str, WebSocket] = {}
         self.audio_buffers: Dict[str, bytearray] = {}
         self.device_telemetry: Dict[str, dict] = {}
+        self._last_live_noise_update: Dict[str, float] = {}
         self.last_pending_order: Dict[str, str] = {
             "order_id": "ORD-SIM-001",
             "amount": "Bs. 120.00",
@@ -91,6 +93,7 @@ class IoTConnectionManager:
         was_monitor = self.monitor_connections.pop(client_id, None) is not None
         self.audio_buffers.pop(client_id, None)
         self.device_telemetry.pop(client_id, None)
+        self._last_live_noise_update.pop(client_id, None)
         if was_device or was_monitor:
             logger.info(
                 f"Cliente IoT desconectado: {client_id} "
@@ -101,13 +104,45 @@ class IoTConnectionManager:
         """
         Almacena métricas de telemetría reportadas por un dispositivo físico ESP32.
         """
+        previous = self.device_telemetry.get(client_id, {})
         self.device_telemetry[client_id] = {
             "temperature": data.get("temperature"),
             "wifi_rssi": data.get("wifi_rssi"),
             "free_heap": data.get("free_heap"),
+            "audio_peak": data.get("audio_peak"),
+            "ambient_noise": data.get("ambient_noise"),
+            "noise_gate_threshold": data.get(
+                "noise_gate_threshold", previous.get("noise_gate_threshold")
+            ),
             "device_id": data.get("device_id") or "ESP32-S3-TOTEM",
             "timestamp": data.get("timestamp"),
         }
+
+    def update_live_noise(self, client_id: str, device_id: str, level: int, threshold: int) -> bool:
+        """Actualiza el último nivel del MAX4466 sin persistir una fila en la base."""
+        now = time.monotonic()
+        previous_update = self._last_live_noise_update.get(client_id, 0.0)
+        if now - previous_update < 0.5:
+            return False
+
+        telemetry = self.device_telemetry.setdefault(client_id, {})
+        telemetry.update({
+            "ambient_noise": level,
+            "noise_gate_threshold": threshold,
+            "device_id": device_id,
+            "timestamp": now,
+        })
+        self._last_live_noise_update[client_id] = now
+        return True
+
+    def update_live_temperature(self, client_id: str, device_id: str, temperature: float) -> None:
+        """Actualiza en memoria la última lectura del sensor interno del ESP32."""
+        telemetry = self.device_telemetry.setdefault(client_id, {})
+        telemetry.update({
+            "temperature": temperature,
+            "device_id": device_id,
+            "temperature_timestamp": time.time(),
+        })
 
     def get_active_telemetry(self) -> list[dict]:
         """
@@ -138,8 +173,8 @@ class IoTConnectionManager:
                 },
                 {
                     "id": "audio",
-                    "nombre": "Audio I2S (Mic/Parlante)",
-                    "valor": "16 kHz Mono DMA",
+                    "nombre": "Audio INMP441 + MAX4466",
+                    "valor": "Filtro ambiente en espera",
                     "estado": "Normal",
                     "icono": "mic",
                 },
@@ -150,6 +185,13 @@ class IoTConnectionManager:
                     "estado": "Normal",
                     "icono": "chip",
                 },
+                {
+                    "id": "ambient-noise",
+                    "nombre": "Ruido ambiente MAX4466",
+                    "valor": "En espera",
+                    "estado": "Normal",
+                    "icono": "mic",
+                },
             ]
 
         # Tomar telemetría del último dispositivo conectado
@@ -159,10 +201,14 @@ class IoTConnectionManager:
                 latest_telem = self.device_telemetry[c_id]
                 break
 
-        temp_val = f"{latest_telem.get('temperature', 38.2):.1f} °C" if latest_telem.get("temperature") is not None else "38.2 °C (Operativa)"
-        rssi_val = f"Conectado ({latest_telem.get('wifi_rssi', -58)} dBm)" if latest_telem.get("wifi_rssi") is not None else "Conectado (-58 dBm)"
+        temp_raw = latest_telem.get("temperature")
+        temp_val = f"{temp_raw:.1f} °C (SoC)" if temp_raw is not None else "Sin lectura reportada"
+        rssi_raw = latest_telem.get("wifi_rssi")
+        rssi_val = f"Conectado ({rssi_raw} dBm)" if rssi_raw is not None else "Sin lectura reportada"
         heap_raw = latest_telem.get("free_heap")
-        heap_val = f"{heap_raw // 1024} KB libres" if heap_raw else "148 KB libres"
+        heap_val = f"{heap_raw // 1024} KB libres" if heap_raw is not None else "Sin lectura reportada"
+        noise_raw = latest_telem.get("ambient_noise")
+        noise_val = f"{noise_raw} / 65535 ADC" if noise_raw is not None else "Sin lectura reportada"
 
         return [
             {
@@ -188,7 +234,7 @@ class IoTConnectionManager:
             },
             {
                 "id": "audio",
-                "nombre": "Audio I2S (Mic & Parlante)",
+                "nombre": "Audio INMP441 + MAX4466",
                 "valor": "16 kHz Mono DMA Activo",
                 "estado": "Normal",
                 "icono": "mic",
@@ -199,6 +245,13 @@ class IoTConnectionManager:
                 "valor": heap_val,
                 "estado": "Normal",
                 "icono": "chip",
+            },
+            {
+                "id": "ambient-noise",
+                "nombre": "Ruido ambiente MAX4466",
+                "valor": noise_val,
+                "estado": "Normal",
+                "icono": "mic",
             },
         ]
 
@@ -237,6 +290,25 @@ class IoTConnectionManager:
                 recipients += 1
             except Exception as exc:
                 logger.warning(f"Error enviando evento a {client_id}: {exc}")
+                dead_clients.append(client_id)
+
+        for client_id in dead_clients:
+            self.disconnect(client_id)
+
+        return recipients
+
+    async def broadcast_to_monitors(self, payload: dict) -> int:
+        """Envía eventos de supervisión solo a dashboards web autenticados."""
+        message = json.dumps(payload, ensure_ascii=False)
+        dead_clients = []
+        recipients = 0
+
+        for client_id, ws in list(self.monitor_connections.items()):
+            try:
+                await ws.send_text(message)
+                recipients += 1
+            except Exception as exc:
+                logger.warning("Error enviando telemetría en vivo al monitor %s: %s", client_id, exc)
                 dead_clients.append(client_id)
 
         for client_id in dead_clients:

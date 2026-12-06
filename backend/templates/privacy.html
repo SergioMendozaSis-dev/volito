@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Política de privacidad — VoloBot</title>
+    <style>
+        :root { color-scheme: dark; --bg:#070a0e; --panel:#0e151c; --line:#1d2a35; --green:#00e575; --text:#f4f7fa; --muted:#a2b0bd; }
+        * { box-sizing: border-box; }
+        body { margin:0; background:var(--bg); color:var(--text); font:16px/1.7 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+        main { width:min(900px, calc(100% - 32px)); margin:42px auto; }
+        header, article { border:1px solid var(--line); border-radius:16px; background:var(--panel); }
+        header { padding:28px clamp(20px,5vw,44px); margin-bottom:18px; }
+        article { padding:clamp(20px,5vw,44px); }
+        h1 { margin:0 0 8px; font-size:clamp(1.7rem,4vw,2.4rem); line-height:1.2; }
+        h2 { margin:30px 0 8px; color:var(--green); font-size:1.15rem; }
+        p, li { color:var(--muted); }
+        ul { padding-left:22px; }
+        a { color:var(--green); }
+        .eyebrow { color:var(--green); font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:.78rem; }
+        .actions { display:flex; gap:16px; margin-top:22px; }
+        .actions a { text-decoration:none; font-weight:700; }
+        .updated { font-size:.9rem; }
+        @media (max-width:600px) { main { margin:16px auto; } header { padding:22px; } }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <div class="eyebrow">VoloBot · Protección de datos</div>
+            <h1>Política de privacidad</h1>
+            <p class="updated">Vigente desde el 29 de noviembre de 2026</p>
+            <nav class="actions" aria-label="Navegación">
+                <a href="/iot/login">Ir al inicio de sesión</a>
+                <a href="/iot/dashboard">Volver al panel</a>
+            </nav>
+        </header>
+        <article>
+            <p>Esta política explica qué información trata VoloBot, para qué se utiliza y cómo se protege cuando una persona interactúa con el tótem o con el panel web.</p>
+
+            <h2>Responsable y alcance</h2>
+            <p>El responsable del tratamiento es la organización que opera VoloBot en el establecimiento. La aplicación y sus servicios procesan información de operación, consultas, pedidos y dispositivos IoT.</p>
+
+            <h2>Datos tratados y finalidad</h2>
+            <ul>
+                <li><strong>Cuenta y sesión del panel:</strong> nombre de usuario y datos técnicos de autenticación para permitir el acceso autorizado y proteger las operaciones administrativas.</li>
+                <li><strong>Consultas de voz:</strong> el audio se transmite al backend para transcribir y responder consultas. El audio temporal se procesa durante la interacción; los registros IoT no guardan el audio bruto. El texto de una conversación puede conservarse en el historial del sistema para atender la consulta y mantener la operación.</li>
+                <li><strong>Operaciones comerciales:</strong> datos de pedidos, productos, pagos QR y la información de contacto que la persona proporcione para gestionar la compra y su seguimiento.</li>
+                <li><strong>Telemetría:</strong> identificador del dispositivo, temperatura del ESP32, señal Wi-Fi, memoria libre, nivel de audio y nivel de ruido ambiente medido por el MAX4466. Se usa para supervisar funcionamiento y diagnosticar fallas.</li>
+                <li><strong>Cámara IP:</strong> los cuadros del flujo se procesan para detectar cruces de una línea virtual y calcular entradas y salidas. Si el operador habilita la vista en vivo del dashboard, VisionAI envía cuadros JPEG reducidos al backend para mostrarlos con la línea y el conteo superpuestos. El backend conserva únicamente el último cuadro en memoria durante unos segundos; no lo guarda en disco ni en la base de datos. Se registran los eventos de conteo y su fecha, no imágenes ni identidad biométrica.</li>
+                <li><strong>Datos de catálogo y búsqueda:</strong> la base vectorial conserva representaciones y texto de productos para recuperar información relevante durante las consultas.</li>
+            </ul>
+
+            <h2>Almacenamiento y conservación</h2>
+            <p>Los datos de operación y telemetría se almacenan en PostgreSQL. La información del catálogo destinada a búsqueda semántica se almacena en la base de datos vectorial. Los datos se conservan mientras sean necesarios para prestar el servicio, mantener el historial de operación y cumplir obligaciones aplicables. El audio y el video sin procesar no se guardan como registros IoT.</p>
+
+            <h2>Medidas de protección</h2>
+            <p>El panel utiliza sesiones firmadas, cookies con atributos de seguridad, validación de origen y protección CSRF para operaciones de escritura. El backend valida entradas, utiliza consultas parametrizadas y autentica los dispositivos IoT mediante tokens transmitidos en cabeceras. El acceso a las tablas IoT se limita por roles y políticas RLS; las conexiones a PostgreSQL usan TLS en la configuración local del proyecto.</p>
+
+            <h2>Cookies y tecnologías de sesión</h2>
+            <p>El panel utiliza la cookie <code>darkosync_session</code> para mantener la sesión y la cookie <code>XSRF-TOKEN</code> para protección contra CSRF. La sesión vence después de 12 horas. No se utilizan cookies publicitarias.</p>
+
+            <h2>Derechos de las personas</h2>
+            <p>La persona puede solicitar información sobre sus datos, pedir su corrección o eliminación y plantear una objeción cuando corresponda. Para tramitar una solicitud, se verificará la identidad y se revisarán las obligaciones legales y comerciales de conservación antes de responder.</p>
+            <p><strong>Contacto responsable:</strong> __PRIVACY_CONTACT__</p>
+
+            <h2>Actualizaciones</h2>
+            <p>Esta política puede actualizarse cuando cambien las funciones de VoloBot o las reglas aplicables. La versión vigente se publica en esta dirección.</p>
+        </article>
+    </main>
+</body>
+</html>

@@ -27,11 +27,22 @@ if ! docker info >/dev/null 2>&1; then
     exit 1
 fi
 
-docker compose -f docker-compose.local.yml "$@" up -d --build
+DOCKER_COMPOSE_PROFILE_ARGS=()
+if grep -Eq '^VISION_CAMERA_SOURCE=[^[:space:]]' .env; then
+    DOCKER_COMPOSE_PROFILE_ARGS+=(--profile camera)
+    echo "Cámara IP configurada; iniciaré VisionAI junto con VoloBot."
+else
+    echo "Cámara IP sin configurar; VisionAI no se iniciará."
+fi
+
+docker compose -f docker-compose.local.yml "${DOCKER_COMPOSE_PROFILE_ARGS[@]}" "$@" up -d --build
 
 APP_PORT_VALUE="$(sed -n 's/^APP_PORT=//p' .env | tail -n 1)"
 APP_PORT_VALUE="${APP_PORT_VALUE:-8001}"
 printf '\nVoloBot está iniciando. Dashboard: http://localhost:%s/iot/login\n' "$APP_PORT_VALUE"
+if [[ ${#DOCKER_COMPOSE_PROFILE_ARGS[@]} -gt 0 ]]; then
+    printf '%s\n' "Vista de cámara: en el dashboard abre «Visión y aforo» y pulsa «Iniciar vista en vivo»."
+fi
 printf '%s\n' "Usuario del dashboard: admin. Consulta la contraseña generada con: sed -n 's/^DASHBOARD_PASSWORD=//p' .env"
 printf 'Si cambió el token del ESP32, vuelve a cargar el firmware con: python3 flash_esp32.py <puerto-serie>\n'
 printf 'Logs: docker compose -f docker-compose.local.yml logs -f app\n'

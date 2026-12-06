@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="850" viewBox="0 0 1500 850" role="img" aria-labelledby="title desc">
+<title id="title">Modelo ER de datos IoT</title><desc id="desc">IOT_DEVICES tiene relaciones uno a muchos con IOT_EVENTS e IOT_MEASUREMENTS. Se muestran los campos del Mermaid original.</desc>
+<defs><marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#47758c"/></marker><marker id="arrow2" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#558269"/></marker><marker id="arrowStart" markerWidth="12" markerHeight="12" refX="2" refY="5" orient="auto"><path d="M10 0 L0 5 L10 10 Z" fill="#558269"/></marker></defs>
+<rect width="1500" height="780" fill="#fff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24343d}.title{font-size:34px;font-weight:700}.sub{font-size:20px;fill:#61737d}.node{fill:#eef4f7;stroke:#49778e;stroke-width:2}.green{fill:#edf5ef;stroke:#648b70;stroke-width:2}.gold{fill:#f7f2e8;stroke:#a38a59;stroke-width:2}.purple{fill:#f1eef8;stroke:#79689e;stroke-width:2}.red{fill:#fbf0ef;stroke:#aa6b67;stroke-width:2}.head{font-size:24px;font-weight:700}.body{font-size:19px;fill:#465963}.edge{stroke:#47758c;stroke-width:4;fill:none;marker-end:url(#arrow)}.edge2{stroke:#558269;stroke-width:4;fill:none;marker-end:url(#arrow2)}.both{stroke:#558269;stroke-width:4;fill:none;marker-start:url(#arrowStart);marker-end:url(#arrow2)}.dashed{stroke:#a26b57;stroke-width:4;stroke-dasharray:10 8;fill:none;marker-end:url(#arrow)}.label{font-size:17px;fill:#435b66}.life{stroke:#aab8be;stroke-width:2;stroke-dasharray:8 8}.msg{stroke:#47758c;stroke-width:3;fill:none;marker-end:url(#arrow)}.ret{stroke:#558269;stroke-width:3;stroke-dasharray:8 6;fill:none;marker-end:url(#arrow2)}</style>
+<text class="title" x="65" y="65" text-anchor="start">Modelo entidad-relación IoT</text>
+<text class="sub" x="65" y="102" text-anchor="start">Relaciones y campos definidos en el Mermaid de la Pregunta 3</text>
+<rect class="green" x="90" y="220" width="380" height="258" rx="12"/>
+<rect x="90" y="220" width="380" height="60" rx="12" fill="#dce9ed" stroke="#49778e" stroke-width="2"/>
+<text class="head" x="280.0" y="260" text-anchor="middle">IOT_DEVICES</text>
+<line x1="90" y1="292" x2="470" y2="292" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="112" y="318" text-anchor="start">varchar device_id · PK</text>
+<line x1="90" y1="334" x2="470" y2="334" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="112" y="360" text-anchor="start">varchar status</text>
+<line x1="90" y1="376" x2="470" y2="376" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="112" y="402" text-anchor="start">timestamptz first_seen_at</text>
+<line x1="90" y1="418" x2="470" y2="418" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="112" y="444" text-anchor="start">timestamptz last_seen_at</text>
+<rect class="node" x="560" y="470" width="390" height="300" rx="12"/>
+<rect x="560" y="470" width="390" height="60" rx="12" fill="#dce9ed" stroke="#49778e" stroke-width="2"/>
+<text class="head" x="755.0" y="510" text-anchor="middle">IOT_EVENTS</text>
+<line x1="560" y1="542" x2="950" y2="542" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="582" y="568" text-anchor="start">bigserial id · PK</text>
+<line x1="560" y1="584" x2="950" y2="584" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="582" y="610" text-anchor="start">varchar device_id · FK</text>
+<line x1="560" y1="626" x2="950" y2="626" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="582" y="652" text-anchor="start">varchar event_type</text>
+<line x1="560" y1="668" x2="950" y2="668" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="582" y="694" text-anchor="start">jsonb metadata</text>
+<line x1="560" y1="710" x2="950" y2="710" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="582" y="736" text-anchor="start">timestamptz occurred_at</text>
+<rect class="purple" x="1030" y="220" width="390" height="300" rx="12"/>
+<rect x="1030" y="220" width="390" height="60" rx="12" fill="#dce9ed" stroke="#49778e" stroke-width="2"/>
+<text class="head" x="1225.0" y="260" text-anchor="middle">IOT_MEASUREMENTS</text>
+<line x1="1030" y1="292" x2="1420" y2="292" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="1052" y="318" text-anchor="start">bigserial id · PK</text>
+<line x1="1030" y1="334" x2="1420" y2="334" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="1052" y="360" text-anchor="start">varchar device_id · FK</text>
+<line x1="1030" y1="376" x2="1420" y2="376" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="1052" y="402" text-anchor="start">varchar metric</text>
+<line x1="1030" y1="418" x2="1420" y2="418" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="1052" y="444" text-anchor="start">numeric value · varchar unit</text>
+<line x1="1030" y1="460" x2="1420" y2="460" stroke="#d3dde1" stroke-width="1"/>
+<text class="body" x="1052" y="486" text-anchor="start">timestamptz measured_at</text>
+<path class="edge" d="M470 350 H515 V620 H560"/>
+<text class="label" x="515" y="335" text-anchor="middle">1 : N · registra</text>
+<path class="edge2" d="M350 220 V165 H1225 V220"/>
+<text class="label" x="790" y="150" text-anchor="middle">1 : N · reporta</text>
+<text class="body" x="65" y="820" text-anchor="start">Las claves foráneas device_id relacionan cada evento o medición con el dispositivo que lo reporta.</text>
+</svg>

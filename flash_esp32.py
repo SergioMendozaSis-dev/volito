@@ -16,9 +16,23 @@ FILES = [
     (os.path.join(FIRMWARE_DIR, "mic.py"), "mic.py"),
     (os.path.join(FIRMWARE_DIR, "mic_adc.py"), "mic_adc.py"),
     (os.path.join(FIRMWARE_DIR, "mic_i2s.py"), "mic_i2s.py"),
+    (os.path.join(FIRMWARE_DIR, "noise_filter.py"), "noise_filter.py"),
     (os.path.join(FIRMWARE_DIR, "main.py"), "main.py"),
     (os.path.join(FIRMWARE_DIR, "ws_client.py"), "ws_client.py"),
 ]
+
+
+def read_until(serial_port, marker: bytes, timeout: float = 10.0) -> bytes:
+    """Read serial output until a marker arrives or the timeout expires."""
+    deadline = time.monotonic() + timeout
+    received = bytearray()
+    while time.monotonic() < deadline:
+        chunk = serial_port.read(256)
+        if chunk:
+            received.extend(chunk)
+            if marker in received or b"Traceback" in received:
+                break
+    return bytes(received)
 
 def flash(port: str):
     missing = [local_path for local_path, _ in FILES if not os.path.isfile(local_path)]
@@ -45,17 +59,26 @@ def flash(port: str):
 
     # Enter raw REPL (Ctrl+A)
     s.write(b'\x01')
-    time.sleep(0.4)
-    resp = s.read(s.in_waiting or 100)
-    print("Raw REPL prompt:", resp)
+    resp = read_until(s, b"raw REPL", timeout=3)
+    print("Raw REPL prompt:", repr(resp[-240:]))
     if b"raw REPL" not in resp:
-        print("Warning: may not be in raw REPL, trying once more...")
+        print("No se detectó MicroPython; se intentará entrar al REPL una vez más...")
         s.write(b'\x03\x01')
-        time.sleep(0.4)
-        s.read(s.in_waiting or 1)
+        resp = read_until(s, b"raw REPL", timeout=3)
+        print("Respuesta del segundo intento:", repr(resp[-240:]))
+
+    if b"raw REPL" not in resp:
+        s.close()
+        raise RuntimeError(
+            "No se encontró el REPL de MicroPython. No se copiaron los módulos. "
+            "La placa puede tener otro firmware instalado; instala MicroPython "
+            "solo si quieres reemplazar ese firmware."
+        )
 
     for local_path, remote_name in FILES:
         print(f"Flashing {remote_name}...")
+        # Descarta invitaciones antiguas del REPL para leer solo esta respuesta.
+        s.reset_input_buffer()
         with open(local_path, "rb") as f:
             data = f.read()
         b64 = base64.b64encode(data).decode("ascii")
@@ -67,9 +90,12 @@ with open('{remote_name}', 'wb') as f:
 print('SUCCESS_WROTE_{remote_name}:', len(raw))
 """
         s.write(code.encode() + b'\x04')
-        time.sleep(1.5)
-        out = s.read(s.in_waiting or 1000).decode('latin1', errors='ignore')
-        print(out.strip())
+        marker = f"SUCCESS_WROTE_{remote_name}".encode("ascii")
+        out = read_until(s, marker, timeout=10)
+        print(out.decode('latin1', errors='replace').strip()[-500:])
+        if marker not in out:
+            s.close()
+            raise RuntimeError(f"No se confirmó la escritura de {remote_name}; se detuvo el flasheo.")
 
     print("Soft-resetting ESP32 to start main.py...")
     s.write(b'\x04')

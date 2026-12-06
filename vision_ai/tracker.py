@@ -1,4 +1,3 @@
-from scipy.spatial import distance as dist
 from collections import OrderedDict
 import numpy as np
 
@@ -51,7 +50,12 @@ class CentroidTracker:
             objectIDs = list(self.objects.keys())
             objectCentroids = list(self.objects.values())
 
-            D = dist.cdist(np.array(objectCentroids), inputCentroids)
+            # Matriz de distancias euclidianas sin depender de SciPy.
+            object_centroids_array = np.asarray(objectCentroids)
+            D = np.linalg.norm(
+                object_centroids_array[:, np.newaxis, :] - inputCentroids[np.newaxis, :, :],
+                axis=2,
+            )
 
             rows = D.min(axis=1).argsort()
             cols = D.argmin(axis=1)[rows]

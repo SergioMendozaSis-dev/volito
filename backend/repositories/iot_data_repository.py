@@ -19,11 +19,26 @@ _METRIC_RULES = {
     "wifi_rssi": ("dBm", Decimal("-127"), Decimal("0")),
     "free_heap": ("bytes", Decimal("0"), Decimal("4294967295")),
     "audio_peak": ("level", Decimal("0"), Decimal("65535")),
+    "ambient_noise": ("adc", Decimal("0"), Decimal("65535")),
 }
 
 
 class IoTDataRepository:
     """Stores only validated metadata and measurements; never stores raw audio/video."""
+
+    @staticmethod
+    async def _set_node_scope(connection, device_id: str) -> None:
+        """Restrict this transaction to the authenticated node's database role and row scope."""
+        await connection.execute("SET LOCAL ROLE volito_iot_node")
+        await connection.execute(
+            "SELECT set_config('volito.device_id', $1, true)",
+            device_id,
+        )
+
+    @staticmethod
+    async def _set_dashboard_scope(connection) -> None:
+        """Use the read-only IoT role for dashboard aggregates."""
+        await connection.execute("SET LOCAL ROLE volito_iot_dashboard")
 
     @staticmethod
     def validate_device_id(device_id: str) -> str:
@@ -75,6 +90,7 @@ class IoTDataRepository:
 
         async with pool.acquire() as connection:
             async with connection.transaction():
+                await cls._set_node_scope(connection, device_id)
                 await connection.execute(
                     """
                     INSERT INTO iot_devices (device_id, status, last_seen_at, updated_at)
@@ -127,6 +143,7 @@ class IoTDataRepository:
 
         async with pool.acquire() as connection:
             async with connection.transaction():
+                await cls._set_node_scope(connection, device_id)
                 await connection.execute(
                     """
                     INSERT INTO iot_devices (device_id, status, last_seen_at, updated_at)
@@ -153,29 +170,31 @@ class IoTDataRepository:
             raise RuntimeError("La conexión a PostgreSQL no está disponible")
 
         async with pool.acquire() as connection:
-            row = await connection.fetchrow(
-                """
-                SELECT
-                    COUNT(*) FILTER (WHERE event_type = 'person_in') AS total_in,
-                    COUNT(*) FILTER (WHERE event_type = 'person_out') AS total_out,
-                    (
-                        SELECT event_type
-                        FROM iot_events
-                        WHERE event_type IN ('person_in', 'person_out')
-                        ORDER BY occurred_at DESC, id DESC
-                        LIMIT 1
-                    ) AS latest_event,
-                    (
-                        SELECT EXTRACT(EPOCH FROM occurred_at)::double precision
-                        FROM iot_events
-                        WHERE event_type IN ('person_in', 'person_out')
-                        ORDER BY occurred_at DESC, id DESC
-                        LIMIT 1
-                    ) AS last_timestamp
-                FROM iot_events
-                WHERE event_type IN ('person_in', 'person_out')
-                """
-            )
+            async with connection.transaction():
+                await IoTDataRepository._set_dashboard_scope(connection)
+                row = await connection.fetchrow(
+                    """
+                    SELECT
+                        COUNT(*) FILTER (WHERE event_type = 'person_in') AS total_in,
+                        COUNT(*) FILTER (WHERE event_type = 'person_out') AS total_out,
+                        (
+                            SELECT event_type
+                            FROM iot_events
+                            WHERE event_type IN ('person_in', 'person_out')
+                            ORDER BY occurred_at DESC, id DESC
+                            LIMIT 1
+                        ) AS latest_event,
+                        (
+                            SELECT EXTRACT(EPOCH FROM occurred_at)::double precision
+                            FROM iot_events
+                            WHERE event_type IN ('person_in', 'person_out')
+                            ORDER BY occurred_at DESC, id DESC
+                            LIMIT 1
+                        ) AS last_timestamp
+                    FROM iot_events
+                    WHERE event_type IN ('person_in', 'person_out')
+                    """
+                )
 
         total_in = int(row["total_in"] or 0)
         total_out = int(row["total_out"] or 0)
@@ -187,3 +206,37 @@ class IoTDataRepository:
             "last_event": "IN" if latest_event == "person_in" else "OUT" if latest_event == "person_out" else None,
             "last_timestamp": row["last_timestamp"],
         }
+
+    @staticmethod
+    async def get_temperature_history(pool, *, minutes: int = 60, limit: int = 600) -> list[dict]:
+        """Returns recent temperature samples for the authenticated dashboard role."""
+        if pool is None:
+            raise RuntimeError("La conexión a PostgreSQL no está disponible")
+        if type(minutes) is not int or not 5 <= minutes <= 1440:
+            raise ValueError("El rango de historial debe estar entre 5 y 1440 minutos")
+
+        async with pool.acquire() as connection:
+            async with connection.transaction():
+                await IoTDataRepository._set_dashboard_scope(connection)
+                rows = await connection.fetch(
+                    """
+                    SELECT device_id, value::double precision AS value, unit, measured_at
+                    FROM iot_measurements
+                    WHERE metric = 'temperature'
+                      AND measured_at >= CURRENT_TIMESTAMP - ($1::integer * INTERVAL '1 minute')
+                    ORDER BY measured_at DESC, id DESC
+                    LIMIT $2
+                    """,
+                    minutes,
+                    limit,
+                )
+
+        return [
+            {
+                "device_id": str(row["device_id"]),
+                "value": float(row["value"]),
+                "unit": str(row["unit"]),
+                "measured_at": row["measured_at"].isoformat(),
+            }
+            for row in reversed(rows)
+        ]

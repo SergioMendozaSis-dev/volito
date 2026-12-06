@@ -4,16 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>DarkoSync — Resumen del Negocio & Tótems IoT</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/dashboard.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=dashboard-telemetry-fix-1">
 </head>
 <body>
 
     <!-- SIDEBAR DARKOSYNC -->
     <aside class="sidebar">
-        <div class="brand" onclick="switchTab('dashboard')">
+        <div class="brand" data-legacy-click="switchTab(&#x27;dashboard&#x27;)">
             <div class="brand-icon">
                 <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
             </div>
@@ -23,38 +20,44 @@
         <nav aria-label="Navegación principal">
         <ul class="nav-list">
             <li class="nav-item active" id="nav-dashboard">
-                <button type="button" aria-current="page" onclick="switchTab('dashboard')">
+                <button type="button" aria-current="page" data-legacy-click="switchTab(&#x27;dashboard&#x27;)">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
                     <span>Inicio</span>
                 </button>
             </li>
             <li class="nav-item" id="nav-simulator">
-                <button type="button" onclick="switchTab('simulator')">
+                <button type="button" data-legacy-click="switchTab(&#x27;simulator&#x27;)">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
                     <span>Control del bot</span>
                     <span class="nav-badge">LIVE</span>
                 </button>
             </li>
             <li class="nav-item" id="nav-devices">
-                <button type="button" onclick="switchTab('devices')">
+                <button type="button" data-legacy-click="switchTab(&#x27;devices&#x27;)">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
                     <span>Dispositivos IoT</span>
                 </button>
             </li>
+            <li class="nav-item" id="nav-vision">
+                <button type="button" data-legacy-click="switchTab(&#x27;vision&#x27;)">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <span>Visión y aforo</span>
+                </button>
+            </li>
             <li class="nav-item" id="nav-sales">
-                <button type="button" onclick="switchTab('sales')">
+                <button type="button" data-legacy-click="switchTab(&#x27;sales&#x27;)">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
                     <span>Ventas & QR</span>
                 </button>
             </li>
             <li class="nav-item" id="nav-products">
-                <button type="button" onclick="switchTab('products')">
+                <button type="button" data-legacy-click="switchTab(&#x27;products&#x27;)">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
                     <span>Productos</span>
                 </button>
             </li>
             <li class="nav-item" id="nav-alerts">
-                <button type="button" onclick="switchTab('alerts')">
+                <button type="button" data-legacy-click="switchTab(&#x27;alerts&#x27;)">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                     <span>Alertas</span>
                     <span class="nav-badge" id="sidebar-alerts-badge">2</span>
@@ -68,6 +71,7 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="var(--primary)"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
                 <span>Un producto de DARKOSYNC</span>
             </div>
+            <a class="sidebar-privacy-link" href="/iot/privacy">Política de privacidad</a>
         </div>
     </aside>
 
@@ -80,10 +84,10 @@
                 <p id="tab-subtitle">Conoce el rendimiento de tu negocio y el estado de tus tótems en tiempo real.</p>
             </div>
             <div class="top-controls">
-                <button class="btn-primary" onclick="toggleTabs()" id="btn-toggle-view" style="padding: 8px 16px; font-size: 0.82rem;">
+                <button class="btn-primary volito-style-af942e891524" data-legacy-click="toggleTabs()" id="btn-toggle-view">
                     📡 Consola del Tótem ("El Bicho")
                 </button>
-                <button id="btn-audio-mute" onclick="toggleAudioMute()" style="background: rgba(255,255,255,0.06); border: 1px solid var(--border); color: #cbd5e1; border-radius: 8px; padding: 7px 12px; font-size: 0.78rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s;" title="Silenciar / Activar audio del navegador (evita eco local)">
+                <button id="btn-audio-mute" data-legacy-click="toggleAudioMute()" title="Silenciar / Activar audio del navegador (evita eco local)" class="volito-style-426c997adfc8">
                     <span id="audio-mute-icon">🔊</span> <span id="audio-mute-label">Audio Web</span>
                 </button>
                 <div class="filter-pill">
@@ -93,9 +97,9 @@
                 <div class="admin-profile">
                     <div class="admin-avatar">AD</div>
                     <span class="admin-name">Admin</span>
-                    <a href="/iot/logout" title="Cerrar Sesión" style="margin-left: 8px; color: #8496a7; display: flex; align-items: center; text-decoration: none; padding: 4px; border-radius: 6px; transition: color 0.2s;" onmouseover="this.style.color='#f87171'" onmouseout="this.style.color='#8496a7'">
+                    <button type="button" id="dashboard-logout" title="Cerrar Sesión" class="dashboard-logout volito-style-f26177e4b5e9" aria-label="Cerrar sesión">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    </a>
+                    </button>
                 </div>
             </div>
         </header>
@@ -162,45 +166,45 @@
             </section>
 
             <!-- FILA AFORO Y CONTEO DE PERSONAS (VISIÓN ARTIFICIAL) -->
-            <section class="kpi-grid" style="margin-top: 16px;">
-                <div class="kpi-card" style="border-left: 3px solid #00e575;">
+            <section class="kpi-grid volito-style-d265a6b9b911">
+                <div class="kpi-card volito-style-735022a5a926">
                     <div class="kpi-top">
-                        <div class="kpi-icon-wrap" style="color: #00e575;">
+                        <div class="kpi-icon-wrap volito-style-267e1cfc1b2a">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
                         </div>
                         <span class="kpi-label">Entradas (Línea Virtual IN)</span>
                     </div>
                     <div class="kpi-value" id="kpi-people-in">0</div>
                     <div class="kpi-trend">
-                        <span style="color:#00e575;">↓ Flujo Entrante</span>
+                        <span class="volito-style-e4314564fb25">↓ Flujo Entrante</span>
                         <span class="kpi-trend-sub">Cámara de Visión</span>
                     </div>
                 </div>
 
-                <div class="kpi-card" style="border-left: 3px solid #f59e0b;">
+                <div class="kpi-card volito-style-ac7f36f85863">
                     <div class="kpi-top">
-                        <div class="kpi-icon-wrap" style="color: #f59e0b;">
+                        <div class="kpi-icon-wrap volito-style-aba882c6632a">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                         </div>
                         <span class="kpi-label">Salidas (Línea Virtual OUT)</span>
                     </div>
                     <div class="kpi-value" id="kpi-people-out">0</div>
                     <div class="kpi-trend">
-                        <span style="color:#f59e0b;">↑ Flujo Saliente</span>
+                        <span class="volito-style-cfc294ffc20f">↑ Flujo Saliente</span>
                         <span class="kpi-trend-sub">Cámara de Visión</span>
                     </div>
                 </div>
 
-                <div class="kpi-card" style="border-left: 3px solid #38bdf8;">
+                <div class="kpi-card volito-style-123208633d0d">
                     <div class="kpi-top">
-                        <div class="kpi-icon-wrap" style="color: #38bdf8;">
+                        <div class="kpi-icon-wrap volito-style-a33384fdb103">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         </div>
                         <span class="kpi-label">Aforo Actual en Local</span>
                     </div>
                     <div class="kpi-value" id="kpi-people-occ">0</div>
                     <div class="kpi-trend">
-                        <span style="color:#38bdf8;">👥 Clientes presentes</span>
+                        <span class="volito-style-f1fa12bbea79">👥 Clientes presentes</span>
                         <span class="kpi-trend-sub">Balance en tiempo real</span>
                     </div>
                 </div>
@@ -212,7 +216,7 @@
                 <div class="section-card">
                     <div class="card-header">
                         <h2 class="card-title">Embudo conversacional</h2>
-                        <span class="card-action" onclick="switchTab('simulator')">Ver en vivo &rarr;</span>
+                        <span class="card-action" data-legacy-click="switchTab(&#x27;simulator&#x27;)">Ver en vivo &rarr;</span>
                     </div>
                     <div class="card-subtext">Del primer mensaje a la compra completada.</div>
 
@@ -222,28 +226,28 @@
                                 <span class="funnel-label">💬 Conversaciones iniciadas</span>
                                 <span class="funnel-counts"><strong id="funnel-c1">1.840</strong> 100%</span>
                             </div>
-                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 100%;"></div></div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill volito-style-69d66e5b2ee4"></div></div>
                         </div>
                         <div class="funnel-item">
                             <div class="funnel-meta">
                                 <span class="funnel-label">📦 Productos consultados</span>
                                 <span class="funnel-counts"><strong id="funnel-c2">1.240</strong> 67.4%</span>
                             </div>
-                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 67.4%;"></div></div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill volito-style-161fcccce7a6"></div></div>
                         </div>
                         <div class="funnel-item">
                             <div class="funnel-meta">
                                 <span class="funnel-label">🖱️ Productos seleccionados</span>
                                 <span class="funnel-counts"><strong id="funnel-c3">710</strong> 38.6%</span>
                             </div>
-                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 38.6%;"></div></div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill volito-style-1c3fdfe8410d"></div></div>
                         </div>
                         <div class="funnel-item">
                             <div class="funnel-meta">
                                 <span class="funnel-label">🛒 Ventas completadas</span>
                                 <span class="funnel-counts"><strong id="funnel-c4">342</strong> 18.6%</span>
                             </div>
-                            <div class="funnel-bar-bg"><div class="funnel-bar-fill" style="width: 18.6%;"></div></div>
+                            <div class="funnel-bar-bg"><div class="funnel-bar-fill volito-style-c91b6375047d"></div></div>
                         </div>
                     </div>
 
@@ -256,7 +260,7 @@
                 <div class="section-card">
                     <div class="card-header">
                         <h2 class="card-title">Productos más preguntados</h2>
-                        <span class="card-action" onclick="switchTab('simulator')">Probar en IA &rarr;</span>
+                        <span class="card-action" data-legacy-click="switchTab(&#x27;simulator&#x27;)">Probar en IA &rarr;</span>
                     </div>
                     <div class="card-subtext">Catálogo con mayor interés en el tótem.</div>
 
@@ -299,14 +303,14 @@
                 <div class="section-card">
                     <div class="card-header">
                         <h2 class="card-title">Rendimiento de ventas</h2>
-                        <span class="card-action" onclick="switchTab('simulator')">Simular compra &rarr;</span>
+                        <span class="card-action" data-legacy-click="switchTab(&#x27;simulator&#x27;)">Simular compra &rarr;</span>
                     </div>
                     <div class="card-subtext">Facturación acumulada (Últimos 7 días).</div>
 
                     <div class="revenue-total-row">
                         <div class="revenue-total" id="revenue-total-val">Bs. 8.420,50</div>
                     </div>
-                    <div class="kpi-trend" style="margin-bottom: 8px;">
+                    <div class="kpi-trend volito-style-7f3cbaf64301">
                         <span>↑ 12.5%</span>
                         <span class="kpi-trend-sub">vs. semana anterior</span>
                     </div>
@@ -334,7 +338,7 @@
                                 <circle cx="310" cy="40" r="3.5" fill="#00e575" />
                             </svg>
                         </div>
-                        <div id="chart-dates-row" style="display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--text-sub); margin-top: 6px; font-family: 'JetBrains Mono', monospace;">
+                        <div id="chart-dates-row" class="volito-style-64712da2eab4">
                             <span>1 abr</span><span>2 abr</span><span>3 abr</span><span>4 abr</span><span>5 abr</span><span>6 abr</span><span>7 abr</span>
                         </div>
                     </div>
@@ -345,11 +349,11 @@
             <section class="bottom-grid">
                 <div class="section-card">
                     <div class="card-header">
-                        <div style="display: flex; align-items: center; gap: 10px;">
+                        <div class="volito-style-fb9057b616de">
                             <h2 class="card-title">Estado de dispositivos IoT</h2>
                             <span class="status-pill normal" id="totem-status-badge">&bull; En línea</span>
                         </div>
-                        <span class="card-action" onclick="switchTab('simulator')">Ver pantalla 240x240 &rarr;</span>
+                        <span class="card-action" data-legacy-click="switchTab(&#x27;simulator&#x27;)">Ver pantalla 240x240 &rarr;</span>
                     </div>
                     <div class="card-subtext">Monitoreo del nodo físico ESP32-S3 y periféricos en tiempo real.</div>
 
@@ -363,7 +367,7 @@
                                     </div>
                                 </td>
                                 <td class="iot-node-val">38,4 °C</td>
-                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                                <td class="volito-style-13cbe03b9afc"><span class="status-pill normal">Normal</span></td>
                             </tr>
                             <tr>
                                 <td>
@@ -373,7 +377,7 @@
                                     </div>
                                 </td>
                                 <td class="iot-node-val" id="iot-wifi">Conectado (-56 dBm)</td>
-                                <td style="text-align: right;"><span class="status-pill normal">Activo</span></td>
+                                <td class="volito-style-13cbe03b9afc"><span class="status-pill normal">Activo</span></td>
                             </tr>
                             <tr>
                                 <td>
@@ -383,7 +387,7 @@
                                     </div>
                                 </td>
                                 <td class="iot-node-val">Operativa (IPS SPI)</td>
-                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                                <td class="volito-style-13cbe03b9afc"><span class="status-pill normal">Normal</span></td>
                             </tr>
                             <tr>
                                 <td>
@@ -393,7 +397,7 @@
                                     </div>
                                 </td>
                                 <td class="iot-node-val">16 kHz Mono DMA</td>
-                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                                <td class="volito-style-13cbe03b9afc"><span class="status-pill normal">Normal</span></td>
                             </tr>
                             <tr>
                                 <td>
@@ -403,7 +407,7 @@
                                     </div>
                                 </td>
                                 <td class="iot-node-val">148 KB libres</td>
-                                <td style="text-align: right;"><span class="status-pill normal">Normal</span></td>
+                                <td class="volito-style-13cbe03b9afc"><span class="status-pill normal">Normal</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -450,13 +454,43 @@
             </section>
         </div>
 
+        <!-- VISTA DE CÁMARA IP Y CONTEO VISUAL -->
+        <div id="view-vision" class="tab-content" hidden>
+            <section class="section-card vision-card">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title">Cámara IP y línea de aforo</h2>
+                        <p class="card-subtext">Vista en vivo procesada por VisionAI. La línea y los totales se dibujan sobre el video.</p>
+                    </div>
+                    <span class="status-pill warn" id="vision-preview-status" role="status" aria-live="polite">Vista detenida</span>
+                </div>
+                <div class="vision-preview-layout">
+                    <div class="vision-frame-stage">
+                        <div class="vision-frame-placeholder" id="vision-frame-placeholder">
+                            <span aria-hidden="true">◉</span>
+                            <strong>La cámara todavía no envía cuadros</strong>
+                            <p>Configura la cámara del celular e inicia VisionAI para habilitar la vista.</p>
+                        </div>
+                        <img class="vision-frame-image" id="vision-frame-image" alt="Video de cámara IP con línea virtual y conteo de personas" hidden>
+                    </div>
+                    <div class="vision-preview-info">
+                        <div class="vision-info-label">Procesamiento</div>
+                        <h3>Conteo local en VisionAI</h3>
+                        <p>El detector identifica cruces de la línea virtual y envía al backend solo eventos de entrada y salida. La vista usa cuadros JPEG reducidos y temporales.</p>
+                        <button class="btn-primary vision-toggle-button" id="btn-vision-preview" type="button">Iniciar vista en vivo</button>
+                        <p class="vision-help">Inicia VisionAI con <code>./vision_ai/start_camera_preview.sh</code>. Solo al activar esta vista se enviarán cuadros al dashboard. Al detenerla, el detector y el registro de aforo continúan funcionando.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
         <!-- VISTA 2: CONSOLA DE CONTROL DEL TÓTEM (SIMULADOR EN VERDE DARKOYSNC) -->
-        <div id="view-simulator" class="tab-content" style="display: none;">
+        <div id="view-simulator" class="tab-content" hidden>
             <div class="sim-grid">
                 <!-- COLUMNA IZQUIERDA: PANTALLA TFT 240x240 CON "EL BICHO" -->
                 <div class="tft-card">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <strong style="font-size: 0.90rem;">Pantalla IPS (240x240)</strong>
+                    <div class="volito-style-c2bcea085833">
+                        <strong class="volito-style-7153c08d98de">Pantalla IPS (240x240)</strong>
                         <span id="sim-state-pill" class="status-pill normal">IDLE</span>
                     </div>
 
@@ -470,10 +504,10 @@
                                 <div class="paid-happy-eye"></div>
                                 <div class="paid-happy-eye"></div>
                             </div>
-                            <div style="font-size: 2.0rem; line-height: 1; margin-bottom: 4px;">✔</div>
-                            <div style="font-weight: 800; font-size: 0.98rem;">PAGO CONFIRMADO</div>
-                            <div id="tft-paid-amount" style="font-size: 1.15rem; font-weight: 700; margin-top: 6px; color: #bbf7d0;">Bs. 140.00</div>
-                            <div id="tft-paid-order" style="font-size: 0.70rem; margin-top: 4px; opacity: 0.9;">ORD-7158e33a</div>
+                            <div class="volito-style-d472466c9a35">✔</div>
+                            <div class="volito-style-1063e6378463">PAGO CONFIRMADO</div>
+                            <div id="tft-paid-amount" class="volito-style-29b8ae3fc27e">Bs. 140.00</div>
+                            <div id="tft-paid-order" class="volito-style-544872ee28ff">ORD-7158e33a</div>
                         </div>
 
                         <!-- CARA ANIMADA DE EL BICHO -->
@@ -487,8 +521,8 @@
                         </div>
                     </div>
 
-                    <small id="tft-caption" style="color: var(--text-muted); font-size: 0.75rem; text-align: center;">El Bicho en espera (IDLE)</small>
-                    <button id="btn-back-face" class="back-face-btn" onclick="showRobotFace('IDLE', true)">
+                    <small id="tft-caption" class="volito-style-4299380509d9">El Bicho en espera (IDLE)</small>
+                    <button id="btn-back-face" class="back-face-btn" data-legacy-click="showRobotFace(&#x27;IDLE&#x27;, true)">
                         &larr; Volver a Cara del Robot ("El Bicho")
                     </button>
                 </div>
@@ -499,37 +533,36 @@
                     <div class="sim-box">
                         <div class="sim-box-title">
                             <strong>Flujo Real de Venta (Donnie IA &rarr; QR Bancario BNB &rarr; Pago)</strong>
-                            <span id="token-usage-badge" class="status-pill normal" style="font-family: 'JetBrains Mono', monospace;">Tokens: —</span>
+                            <span id="token-usage-badge" class="status-pill normal volito-style-27d274a84ce5">Tokens: —</span>
                         </div>
-                        <p style="font-size: 0.81rem; color: var(--text-muted); margin-bottom: 12px;">
+                        <p class="volito-style-62f4697e8c51">
                             Hablá con Donnie para ver el producto en la pantalla 240×240, generar el QR real del BNB y registrar el pedido en base de datos.
                         </p>
                         <div class="chip-group">
-                            <span style="font-size: 0.74rem; color: var(--text-sub);">Ejemplos rápidos:</span>
-                            <span class="chip-tag" onclick="setQuickPrompt('Hola Donnie, ¿qué laptops o tarjetas gráficas tienes disponibles?')">
+                            <span class="volito-style-640593d9af08">Ejemplos rápidos:</span>
+                            <span class="chip-tag" data-legacy-click="setQuickPrompt(&#x27;Hola Donnie, ¿qué laptops o tarjetas gráficas tienes disponibles?&#x27;)">
                                 1. Consultar catálogo
                             </span>
-                            <span class="chip-tag" onclick="setQuickPrompt('Quiero comprar la Laptop ASUS ROG Zephyrus G14')">
+                            <span class="chip-tag" data-legacy-click="setQuickPrompt(&#x27;Quiero comprar la Laptop ASUS ROG Zephyrus G14&#x27;)">
                                 2. Comprar y generar QR
                             </span>
                         </div>
-                        <div class="input-group" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <div class="input-group volito-style-51144f216827">
                             <input
                                 id="voice-text-input"
-                                class="darko-input"
+                                class="darko-input volito-style-59b29051b5da"
                                 type="text"
                                 value="Quiero comprar la Laptop ASUS ROG Zephyrus G14"
                                 placeholder="Escribe o habla lo que le dirías a Donnie..."
-                                style="flex: 1 1 260px;"
-                                onkeydown="if(event.key==='Enter') sendVoiceTurn()"
+                                data-legacy-keydown="if(event.key===&#x27;Enter&#x27;) sendVoiceTurn()"
                             />
-                            <button id="btn-main-talk" class="btn-primary" onclick="sendVoiceTurn()">
+                            <button id="btn-main-talk" class="btn-primary" data-legacy-click="sendVoiceTurn()">
                                 🎙️ Hablar con Donnie
                             </button>
-                            <button id="btn-mic" class="btn-primary" onclick="toggleSpeechRecording()" style="background: #0f172a; border-color: #334155;">
+                            <button id="btn-mic" class="btn-primary volito-style-2168727da9ae" data-legacy-click="toggleSpeechRecording()">
                                 🎤 Dictar por Micrófono
                             </button>
-                            <button class="btn-pay" onclick="confirmRealPayment()">
+                            <button class="btn-pay" data-legacy-click="confirmRealPayment()">
                                 ✔ Confirmar Pago QR
                             </button>
                         </div>
@@ -553,8 +586,8 @@
                                 type="password"
                                 placeholder="Pega tu API Key de Gemini, DeepSeek o ElevenLabs..."
                             />
-                            <button class="btn-secondary" onclick="saveByokConfig()">Guardar</button>
-                            <button class="btn-secondary" onclick="clearByokConfig()">Restaurar Default</button>
+                            <button class="btn-secondary" data-legacy-click="saveByokConfig()">Guardar</button>
+                            <button class="btn-secondary" data-legacy-click="clearByokConfig()">Restaurar Default</button>
                         </div>
                     </div>
 
@@ -565,27 +598,27 @@
                             <span class="status-pill normal">Prueba Directa</span>
                         </div>
                         <div class="hw-grid">
-                            <button class="hw-btn" onclick="trigger('idle')">
+                            <button class="hw-btn" data-legacy-click="trigger(&#x27;idle&#x27;)">
                                 👁️ Estado: IDLE
                                 <small>Ojos parpadeando</small>
                             </button>
-                            <button class="hw-btn" onclick="trigger('listening')">
+                            <button class="hw-btn" data-legacy-click="trigger(&#x27;listening&#x27;)">
                                 👂 Estado: LISTENING
                                 <small>Micrófono activo</small>
                             </button>
-                            <button class="hw-btn" onclick="trigger('thinking')">
+                            <button class="hw-btn" data-legacy-click="trigger(&#x27;thinking&#x27;)">
                                 🤔 Estado: THINKING
                                 <small>Ojos ámbar pensando</small>
                             </button>
-                            <button class="hw-btn" onclick="trigger('speaking')">
+                            <button class="hw-btn" data-legacy-click="trigger(&#x27;speaking&#x27;)">
                                 🗣️ SPEAKING + Audio
                                 <small>Boca + onda 16kHz</small>
                             </button>
-                            <button class="hw-btn" onclick="trigger('product')">
+                            <button class="hw-btn" data-legacy-click="trigger(&#x27;product&#x27;)">
                                 📦 Mostrar Producto Demo
                                 <small>JPEG 240x240</small>
                             </button>
-                            <button class="hw-btn" onclick="trigger('qr')">
+                            <button class="hw-btn" data-legacy-click="trigger(&#x27;qr&#x27;)">
                                 💳 Mostrar QR BNB Demo
                                 <small>Orden ORD-SIM-001</small>
                             </button>
@@ -593,7 +626,7 @@
                     </div>
 
                     <!-- CONSOLA DE LOGS WEBSOCKET -->
-                    <div class="sim-box" style="margin-bottom: 0;">
+                    <div class="sim-box volito-style-648149cea2ae">
                         <div class="sim-box-title">
                             <strong>Consola WebSocket en Vivo (/ws/iot)</strong>
                             <span id="ws-badge" class="status-pill normal">Conectando...</span>
@@ -605,7 +638,7 @@
         </div>
 
         <!-- VISTA 3: FLOTA DE DISPOSITIVOS IOT -->
-        <div id="view-devices" class="tab-content" style="display: none;">
+        <div id="view-devices" class="tab-content" hidden>
             <!-- KPIS DE FLOTA -->
             <section class="kpi-grid">
                 <div class="kpi-card">
@@ -618,7 +651,7 @@
                     <div class="kpi-value" id="dev-kpi-active">0</div>
                     <div class="kpi-trend">
                         <span id="dev-kpi-active-status">• Standby</span>
-                        <span class="kpi-trend-sub">enlace WebSocket activo</span>
+                        <span class="kpi-trend-sub" id="dev-kpi-active-detail">esperando ESP32 físico</span>
                     </div>
                 </div>
 
@@ -632,7 +665,7 @@
                     <div class="kpi-value" id="dev-kpi-monitors">1</div>
                     <div class="kpi-trend">
                         <span>En vivo</span>
-                        <span class="kpi-trend-sub">emuladores 240x240</span>
+                        <span class="kpi-trend-sub">navegadores con sesión activa</span>
                     </div>
                 </div>
 
@@ -643,10 +676,10 @@
                         </div>
                         <span class="kpi-label">Gateway IoT URL</span>
                     </div>
-                    <div class="kpi-value" style="font-size: 1.10rem; font-family: 'JetBrains Mono', monospace; word-break: break-all;">wss://bot.darkosync.com/ws/iot</div>
+                    <div class="kpi-value volito-style-fc2e51c16ccc" id="iot-gateway-endpoint">Conectando...</div>
                     <div class="kpi-trend">
-                        <span>SSL / WSS</span>
-                        <span class="kpi-trend-sub">Cloudflare Tunnel</span>
+                        <span id="iot-gateway-security">WebSocket</span>
+                        <span class="kpi-trend-sub" id="iot-gateway-transport-detail">según el entorno actual</span>
                     </div>
                 </div>
 
@@ -657,11 +690,72 @@
                         </div>
                         <span class="kpi-label">Protocolo de Transporte</span>
                     </div>
-                    <div class="kpi-value" style="font-size: 1.30rem;">JSON + PCM 16k</div>
+                    <div class="kpi-value volito-style-4b426bfbe3bd">JSON + PCM 16 kHz</div>
                     <div class="kpi-trend">
-                        <span>DMA Duplex</span>
-                        <span class="kpi-trend-sub">Latencia ultrabaja &lt;150ms</span>
+                        <span>WebSocket bidireccional</span>
+                        <span class="kpi-trend-sub">I²S + DMA para capturar voz</span>
                     </div>
+                </div>
+            </section>
+
+            <section class="table-card ambient-live-card" aria-labelledby="ambient-live-title">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title" id="ambient-live-title">Ruido ambiente en vivo · MAX4466</h2>
+                        <div class="card-subtext">Lecturas del ESP32 por WebSocket. Se actualiza en reposo y se pausa mientras el tótem graba.</div>
+                    </div>
+                    <span id="ambient-live-status" class="status-pill warn">Esperando lectura</span>
+                </div>
+                <div class="ambient-live-layout">
+                    <div class="ambient-chart-panel">
+                        <div class="ambient-chart-heading">
+                            <span>Nivel ambiente · ADC</span>
+                            <strong id="ambient-live-value">Sin lectura</strong>
+                        </div>
+                        <canvas id="ambient-noise-chart" class="ambient-noise-chart" role="img" aria-label="Gráfico en vivo del nivel ambiente medido por el MAX4466 durante los últimos 60 segundos">
+                            El navegador no puede mostrar el gráfico del ruido ambiente.
+                        </canvas>
+                        <div class="ambient-chart-footnote">Ventana móvil de 60 segundos · escala automática · no representa decibeles calibrados</div>
+                    </div>
+                    <aside class="ambient-threshold-panel" aria-label="Umbral de referencia calculado; no se aplica al INMP441">
+                        <span class="ambient-threshold-label">Umbral calculado · solo informativo</span>
+                        <strong id="ambient-live-threshold">Sin lectura</strong>
+                        <span class="ambient-threshold-unit">referencia estimada · no modifica el audio del INMP441</span>
+                        <span id="ambient-live-updated" class="ambient-threshold-updated">El valor aparece cuando se conecta el ESP32.</span>
+                    </aside>
+                </div>
+            </section>
+
+            <section class="table-card temperature-live-card" aria-labelledby="temperature-live-title">
+                <div class="card-header">
+                    <div>
+                        <h2 class="card-title" id="temperature-live-title">Temperatura interna del ESP32</h2>
+                        <div class="card-subtext">Historial de una hora desde PostgreSQL y nuevas lecturas en vivo del sensor del chip.</div>
+                    </div>
+                    <span id="temperature-live-status" class="status-pill warn">Esperando lecturas</span>
+                </div>
+                <div class="temperature-live-layout">
+                    <div class="temperature-chart-panel">
+                        <div class="temperature-chart-heading">
+                            <span>Temperatura del chip · °C</span>
+                            <strong id="temperature-live-value">Sin lectura</strong>
+                        </div>
+                        <canvas id="temperature-history-chart" class="temperature-history-chart" role="img" aria-label="Gráfica del historial de temperatura interna del ESP32 de la última hora">
+                            El navegador no puede mostrar la gráfica de temperatura.
+                        </canvas>
+                        <div class="temperature-chart-footnote">El firmware toma una muestra aproximadamente cada 5 s y guarda telemetría cada 15 s. La curva combina historial persistido y lecturas en vivo.</div>
+                    </div>
+                    <aside class="temperature-stats-panel" aria-label="Resumen de temperatura">
+                        <div class="temperature-stat">
+                            <span class="temperature-stat-label">Mínima · última hora</span>
+                            <strong id="temperature-live-min">—</strong>
+                        </div>
+                        <div class="temperature-stat">
+                            <span class="temperature-stat-label">Máxima · última hora</span>
+                            <strong id="temperature-live-max">—</strong>
+                        </div>
+                        <span id="temperature-live-updated" class="temperature-chart-footnote">La gráfica se llena cuando el ESP32 envía lecturas.</span>
+                    </aside>
                 </div>
             </section>
 
@@ -670,13 +764,13 @@
                 <div class="card-header">
                     <div>
                         <h2 class="card-title">Dispositivos y Nodos en el Sistema</h2>
-                        <div class="card-subtext" style="margin-bottom: 0;">Lista en tiempo real de placas ESP32-S3 y terminales web conectados al broker WebSocket.</div>
+                        <div class="card-subtext volito-style-648149cea2ae">Lista en tiempo real de placas ESP32-S3 y terminales web conectados al broker WebSocket.</div>
                     </div>
-                    <button class="btn-primary" onclick="switchTab('simulator')" style="padding: 8px 14px; font-size: 0.80rem;">
+                    <button class="btn-primary volito-style-a77c782ce4f9" data-legacy-click="switchTab(&#x27;simulator&#x27;)">
                         ⚡ Abrir Consola Interactiva
                     </button>
                 </div>
-                <div class="device-grid" id="devices-cards-container" style="margin-top: 18px;">
+                <div class="device-grid volito-style-fb3bd801c611" id="devices-cards-container">
                     <!-- Insertado dinámicamente por JS -->
                 </div>
             </div>
@@ -726,7 +820,7 @@
         </div>
 
         <!-- VISTA 4: VENTAS & LIBRO DE ÓRDENES QR -->
-        <div id="view-sales" class="tab-content" style="display: none;">
+        <div id="view-sales" class="tab-content" hidden>
             <section class="kpi-grid">
                 <div class="kpi-card">
                     <div class="kpi-top">
@@ -765,7 +859,7 @@
                     </div>
                     <div class="kpi-value" id="sales-kpi-pending">0</div>
                     <div class="kpi-trend">
-                        <span style="color: var(--badge-warn-text);">Pendiente de pago</span>
+                        <span class="volito-style-c765b0a6a94d">Pendiente de pago</span>
                         <span class="kpi-trend-sub">esperando webhook bancario</span>
                     </div>
                 </div>
@@ -789,18 +883,18 @@
                 <div class="table-toolbar">
                     <div>
                         <h2 class="card-title">Libro de Órdenes & Transacciones Reales</h2>
-                        <div class="card-subtext" style="margin-bottom: 0;">Registro histórico de las órdenes con comprobantes BNB QR y clientes de WhatsApp.</div>
+                        <div class="card-subtext volito-style-648149cea2ae">Registro histórico de las órdenes con comprobantes BNB QR y clientes de WhatsApp.</div>
                     </div>
-                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-                        <div style="display: flex; gap: 6px; align-items: center;">
-                            <button class="chip-tag active" id="order-filter-all" onclick="setOrderFilter('all')">Todas</button>
-                            <button class="chip-tag" id="order-filter-paid" onclick="setOrderFilter('paid')">✔ Pagadas</button>
-                            <button class="chip-tag" id="order-filter-pending" onclick="setOrderFilter('pending')">⏳ Pendientes</button>
-                            <button class="chip-tag" id="order-filter-cancelled" onclick="setOrderFilter('cancelled')">❌ Canceladas</button>
+                    <div class="volito-style-2fee94f22792">
+                        <div class="volito-style-3a8ee4306495">
+                            <button class="chip-tag active" id="order-filter-all" data-legacy-click="setOrderFilter(&#x27;all&#x27;)">Todas</button>
+                            <button class="chip-tag" id="order-filter-paid" data-legacy-click="setOrderFilter(&#x27;paid&#x27;)">✔ Pagadas</button>
+                            <button class="chip-tag" id="order-filter-pending" data-legacy-click="setOrderFilter(&#x27;pending&#x27;)">⏳ Pendientes</button>
+                            <button class="chip-tag" id="order-filter-cancelled" data-legacy-click="setOrderFilter(&#x27;cancelled&#x27;)">❌ Canceladas</button>
                         </div>
                         <div class="search-input-wrap">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            <input type="text" id="sales-search-input" placeholder="Buscar por ID, UUID, cliente o voucher..." onkeyup="filterSalesTable()" />
+                            <input type="text" id="sales-search-input" placeholder="Buscar por ID, UUID, cliente o voucher..." data-legacy-keyup="filterSalesTable()" />
                         </div>
                     </div>
                 </div>
@@ -808,14 +902,14 @@
                 <table class="darko-table">
                     <thead>
                         <tr>
-                            <th style="width: 100px;">ID / UUID</th>
+                            <th class="volito-style-807e51198d05">ID / UUID</th>
                             <th>Fecha y Hora</th>
                             <th>Cliente (WhatsApp / Tótem)</th>
                             <th>Productos / Resumen</th>
                             <th>Método & Comprobante</th>
                             <th>Estado</th>
-                            <th style="text-align: right;">Total (Bs.)</th>
-                            <th style="text-align: center; min-width: 190px;">Acciones</th>
+                            <th class="volito-style-13cbe03b9afc">Total (Bs.)</th>
+                            <th class="volito-style-7c5d92b05bfb">Acciones</th>
                         </tr>
                     </thead>
                     <tbody id="sales-table-body">
@@ -826,7 +920,7 @@
         </div>
 
         <!-- VISTA 5: CATÁLOGO DE PRODUCTOS & SINCRONIZACIÓN RAG -->
-        <div id="view-products" class="tab-content" style="display: none;">
+        <div id="view-products" class="tab-content" hidden>
             <section class="kpi-grid">
                 <div class="kpi-card">
                     <div class="kpi-top">
@@ -877,7 +971,7 @@
                         </div>
                         <span class="kpi-label">Sincronización RAG</span>
                     </div>
-                    <div class="kpi-value" style="font-size: 1.30rem;">Automática</div>
+                    <div class="kpi-value volito-style-4b426bfbe3bd">Automática</div>
                     <div class="kpi-trend">
                         <span>ProductObserver</span>
                         <span class="kpi-trend-sub">SyncProductWithRAGJob</span>
@@ -889,14 +983,14 @@
                 <div class="table-toolbar">
                     <div>
                         <h2 class="card-title">Catálogo Completo & Base de Conocimiento</h2>
-                        <div class="card-subtext" style="margin-bottom: 0;">Productos disponibles para venta por voz, pantalla TFT ST7789 y consultas neuronales RAG.</div>
+                        <div class="card-subtext volito-style-648149cea2ae">Productos disponibles para venta por voz, pantalla TFT ST7789 y consultas neuronales RAG.</div>
                     </div>
-                    <div style="display: flex; gap: 12px; align-items: center;">
+                    <div class="volito-style-bc6560f422ce">
                         <div class="search-input-wrap">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                            <input type="text" id="catalog-search-input" placeholder="Buscar por nombre, slug, categoría o marca..." onkeyup="filterCatalogTable()" />
+                            <input type="text" id="catalog-search-input" placeholder="Buscar por nombre, slug, categoría o marca..." data-legacy-keyup="filterCatalogTable()" />
                         </div>
-                        <button class="btn btn-primary" onclick="openProductEditor('new')" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; font-weight: 700; white-space: nowrap; border-radius: 8px; cursor: pointer;">
+                        <button class="btn btn-primary volito-style-c6d0590ab40b" data-legacy-click="openProductEditor(&#x27;new&#x27;)">
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                             Nuevo Producto
                         </button>
@@ -906,13 +1000,13 @@
                 <table class="darko-table">
                     <thead>
                         <tr>
-                            <th style="width: 54px;">Foto</th>
+                            <th class="volito-style-ded739a4cacd">Foto</th>
                             <th>Nombre & Marca</th>
                             <th>Categoría</th>
                             <th>Precio Base</th>
                             <th>Variantes & Stock</th>
                             <th>Base de Conocimiento RAG</th>
-                            <th style="text-align: center; min-width: 220px;">Acciones & Tótem</th>
+                            <th class="volito-style-2b10b634cafe">Acciones & Tótem</th>
                         </tr>
                     </thead>
                     <tbody id="catalog-table-body">
@@ -923,36 +1017,36 @@
         </div>
 
         <!-- VISTA 6: EDITOR DEDICADO DE PRODUCTO & SINCRONIZACIÓN RAG -->
-        <div id="view-product-edit" class="tab-content" style="display: none;">
+        <div id="view-product-edit" class="tab-content" hidden>
             <!-- BARRA DE ACCIÓN Y BREADCRUMB SUPERIOR -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 14px;">
-                <div style="display: flex; align-items: center; gap: 14px;">
-                    <button type="button" class="btn btn-secondary" onclick="switchTab('products')" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; font-weight: 600; font-size: 0.85rem; border-radius: 8px; cursor: pointer;">
+            <div class="volito-style-3af817427ebf">
+                <div class="volito-style-b99074aefcdb">
+                    <button type="button" class="btn btn-secondary volito-style-55d0a76b1b22" data-legacy-click="switchTab(&#x27;products&#x27;)">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"></polyline></svg>
                         Volver al Catálogo
                     </button>
-                    <div style="display: flex; align-items: center; gap: 8px; font-size: 0.88rem; color: var(--text-sub);">
-                        <span onclick="switchTab('products')" style="cursor: pointer; text-decoration: underline;">Catálogo</span>
+                    <div class="volito-style-04af3c0e229a">
+                        <span data-legacy-click="switchTab(&#x27;products&#x27;)" class="volito-style-2504a57e923d">Catálogo</span>
                         <span>/</span>
-                        <span id="editor-breadcrumb-label" style="color: var(--primary); font-weight: 700;">Editar Producto</span>
+                        <span id="editor-breadcrumb-label" class="volito-style-835421628d35">Editar Producto</span>
                     </div>
                 </div>
-                <div style="display: flex; gap: 12px; align-items: center;">
-                    <button type="button" class="btn btn-secondary" onclick="switchTab('products')" style="padding: 9px 18px; font-size: 0.85rem;">Descartar</button>
-                    <button type="button" id="btn-save-product-top" class="btn btn-primary" onclick="document.getElementById('product-editor-form').requestSubmit()" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; font-weight: 700; font-size: 0.85rem; cursor: pointer;">
-                        <span class="save-spinner" style="display: none;">⏳</span>
+                <div class="volito-style-bc6560f422ce">
+                    <button type="button" class="btn btn-secondary volito-style-00273d1fefa5" data-legacy-click="switchTab(&#x27;products&#x27;)">Descartar</button>
+                    <button type="button" id="btn-save-product-top" class="btn btn-primary volito-style-6d5f34f8dfdf" data-legacy-click="document.getElementById(&#x27;product-editor-form&#x27;).requestSubmit()">
+                        <span class="save-spinner volito-style-f2892a2e8ac7">⏳</span>
                         <span class="save-btn-label">💾 Guardar Cambios & Sincronizar RAG</span>
                     </button>
                 </div>
             </div>
 
             <!-- FORMULARIO DEL EDITOR DEDICADO -->
-            <form id="product-editor-form" onsubmit="handleProductEditorSubmit(event)">
+            <form id="product-editor-form" data-legacy-submit="handleProductEditorSubmit(event)">
                 <input type="hidden" id="prod-edit-id" value="" />
 
                 <div class="product-editor-grid">
                     <!-- COLUMNA IZQUIERDA (65%): DATOS COMERCIALES Y MATRIZ DE VARIANTES -->
-                    <div style="display: flex; flex-direction: column; gap: 24px;">
+                    <div class="volito-style-4ac120810abc">
                         <!-- CARD 1: INFORMACIÓN GENERAL -->
                         <div class="editor-card">
                             <div class="editor-card-header">
@@ -970,11 +1064,11 @@
                             <div class="form-row">
                                 <div class="form-group">
                                     <label class="form-label">Nombre del Producto *</label>
-                                    <input type="text" id="prod-edit-nombre" class="form-input" placeholder="Ej: Funda Silicona Ultrafina" required oninput="handleEditorNameInput(this.value)" />
+                                    <input type="text" id="prod-edit-nombre" class="form-input" placeholder="Ej: Funda Silicona Ultrafina" required data-legacy-input="handleEditorNameInput(this.value)" />
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Slug URL (Auto-generado / Permanente)</label>
-                                    <input type="text" id="prod-edit-slug" class="form-input" placeholder="ej: funda-silicona-ultrafina" style="font-family: 'JetBrains Mono', monospace;" />
+                                    <input type="text" id="prod-edit-slug" class="form-input volito-style-27d274a84ce5" placeholder="ej: funda-silicona-ultrafina" />
                                 </div>
                             </div>
 
@@ -982,7 +1076,7 @@
                             <div class="form-row-3">
                                 <div class="form-group">
                                     <label class="form-label">Precio Base (Bs.) *</label>
-                                    <input type="number" step="0.01" id="prod-edit-precio" class="form-input" placeholder="120.00" required style="font-weight: 700; color: var(--primary);" />
+                                    <input type="number" step="0.01" id="prod-edit-precio" class="form-input volito-style-3d85e427de73" placeholder="120.00" required />
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label">Categoría</label>
@@ -996,12 +1090,12 @@
 
                             <!-- DESCRIPCIÓN RAG -->
                             <div class="form-group">
-                                <label class="form-label" style="display: flex; justify-content: space-between;">
+                                <label class="form-label volito-style-6d94a70f672d">
                                     <span>Descripción Comercial & Base de Conocimiento RAG</span>
-                                    <span style="font-size: 0.72rem; color: var(--primary);">Semántica para Voz y Chat</span>
+                                    <span class="volito-style-7c359f615755">Semántica para Voz y Chat</span>
                                 </label>
-                                <textarea id="prod-edit-descripcion" class="form-textarea" rows="4" placeholder="Describe a fondo características, compatibilidad, materiales y ventajas persuasivas que usará el bot de IA..." style="line-height: 1.5; font-size: 0.88rem;"></textarea>
-                                <div style="font-size: 0.75rem; color: var(--text-sub);">
+                                <textarea id="prod-edit-descripcion" class="form-textarea volito-style-2b1c7f9cd305" rows="4" placeholder="Describe a fondo características, compatibilidad, materiales y ventajas persuasivas que usará el bot de IA..."></textarea>
+                                <div class="volito-style-dd4537e90038">
                                     💡 <em>Esta descripción es el contexto directo que el motor de embeddings analiza para responder dudas de clientes y realizar ventas cruzadas (cross-selling).</em>
                                 </div>
                             </div>
@@ -1017,23 +1111,23 @@
                                     </div>
                                     <div class="editor-card-desc">Gestiona combinaciones de tallas, colores o modelos con su respectivo inventario.</div>
                                 </div>
-                                <button type="button" id="btn-add-variant-edit" class="btn btn-secondary" onclick="addEditorVariantRow()" style="display: none; padding: 6px 14px; font-size: 0.80rem;">
+                                <button type="button" id="btn-add-variant-edit" class="btn btn-secondary volito-style-b7c646e2bb67" data-legacy-click="addEditorVariantRow()">
                                     + Agregar Variante
                                 </button>
                             </div>
 
                             <div>
-                                <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 0.90rem; font-weight: 700; color: #ffffff; margin-bottom: 14px;">
-                                    <input type="checkbox" id="prod-edit-has-variants" onchange="toggleEditorVariantsSection(this.checked)" style="accent-color: var(--primary); width: 18px; height: 18px;" />
+                                <label class="volito-style-267ae37f0284">
+                                    <input type="checkbox" id="prod-edit-has-variants" data-legacy-change="toggleEditorVariantsSection(this.checked)"  class="volito-style-1d350c58ab07"/>
                                     Este producto cuenta con múltiples variantes (Tallas, Colores, Modelos)
                                 </label>
 
-                                <div id="variants-edit-section-wrap" class="variant-box" style="display: none;">
-                                    <div style="font-size: 0.78rem; color: var(--text-sub); display: flex; justify-content: space-between; align-items: center;">
+                                <div id="variants-edit-section-wrap" class="variant-box volito-style-f2892a2e8ac7">
+                                    <div class="volito-style-264fd2f1ab7a">
                                         <span>Define el inventario específico por variante. El precio de variante sobrescribe el base si se especifica.</span>
-                                        <span id="variants-count-badge" style="font-family: 'JetBrains Mono', monospace; color: var(--primary);">0 variantes</span>
+                                        <span id="variants-count-badge" class="volito-style-e230e006f90b">0 variantes</span>
                                     </div>
-                                    <div id="variants-edit-list" style="display: flex; flex-direction: column; gap: 10px;">
+                                    <div id="variants-edit-list" class="volito-style-464b28cd89ff">
                                         <!-- Filas de variantes dinámicas -->
                                     </div>
                                 </div>
@@ -1042,7 +1136,7 @@
                     </div>
 
                     <!-- COLUMNA DERECHA (35%): FOTO OFICIAL CLOUDINARY Y BASE DE CONOCIMIENTO RAG -->
-                    <div style="display: flex; flex-direction: column; gap: 24px;">
+                    <div class="volito-style-4ac120810abc">
                         <!-- CARD 3: FOTOGRAFÍA CLOUDINARY (ST7789 TFT) -->
                         <div class="editor-card">
                             <div class="editor-card-header">
@@ -1061,21 +1155,21 @@
                                 <div class="st7789-screen-tag">ST7789 240x240</div>
                             </div>
 
-                            <div style="display: flex; flex-direction: column; gap: 12px;">
-                                <div style="display: flex; gap: 10px; align-items: center;">
-                                    <input type="file" id="prod-edit-file-input" accept="image/*" style="display: none;" onchange="uploadEditorImageToCloudinary(this)" />
-                                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('prod-edit-file-input').click()" style="padding: 8px 14px; font-size: 0.82rem; flex: 1; justify-content: center;">
+                            <div class="volito-style-930d87fbe8f3">
+                                <div class="volito-style-85aafcf8318a">
+                                    <input type="file" id="prod-edit-file-input" accept="image/png,image/jpeg,image/webp,image/avif" data-legacy-change="uploadEditorImageToCloudinary(this)"  class="volito-style-f2892a2e8ac7"/>
+                                    <button type="button" class="btn btn-secondary volito-style-0bfc28a4d91d" data-legacy-click="document.getElementById(&#x27;prod-edit-file-input&#x27;).click()">
                                         ☁️ Subir Foto a Cloudinary
                                     </button>
-                                    <button type="button" class="btn btn-table-action" onclick="testCurrentEditorProductOnTotem()" title="Proyectar de inmediato en el tótem" style="padding: 8px 12px; font-size: 0.82rem;">
+                                    <button type="button" class="btn btn-table-action volito-style-8476b9d27651" data-legacy-click="testCurrentEditorProductOnTotem()" title="Proyectar de inmediato en el tótem">
                                         🖥️ Probar en Tótem
                                     </button>
                                 </div>
-                                <span id="prod-edit-upload-status" style="font-size: 0.75rem; color: var(--text-sub); text-align: center;">Preset unsigned: gymcontrol_unsigned</span>
+                                <span id="prod-edit-upload-status" class="volito-style-f918a8b208f7">Preset unsigned: gymcontrol_unsigned</span>
 
                                 <div class="form-group">
-                                    <label class="form-label" style="font-size: 0.75rem;">URL de Imagen Directa (Cloudinary CDN)</label>
-                                    <input type="url" id="prod-edit-image-url" class="form-input" placeholder="https://res.cloudinary.com/dikmdnsxy/..." style="font-size: 0.78rem; font-family: 'JetBrains Mono', monospace;" oninput="document.getElementById('prod-edit-img-preview').src = this.value || '/iot/product-image/catalogo-general'" />
+                                    <label class="form-label volito-style-a2b44b158bbc">URL de Imagen Directa (Cloudinary CDN)</label>
+                                    <input type="url" id="prod-edit-image-url" class="form-input volito-style-28765a00954b" placeholder="https://res.cloudinary.com/dikmdnsxy/..." data-legacy-input="document.getElementById(&#x27;prod-edit-img-preview&#x27;).src = this.value || &#x27;/iot/product-image/catalogo-general&#x27;" />
                                 </div>
                             </div>
                         </div>
@@ -1092,29 +1186,29 @@
                                 </div>
                             </div>
 
-                            <div style="display: flex; flex-direction: column; gap: 12px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; background: #06090d; padding: 12px; border-radius: 8px; border: 1px solid var(--border);">
-                                    <span style="font-size: 0.80rem; color: var(--text-muted);">Estado Semántico:</span>
+                            <div class="volito-style-930d87fbe8f3">
+                                <div class="volito-style-e57677a9f6c8">
+                                    <span class="volito-style-94fc4625c2d1">Estado Semántico:</span>
                                     <span id="prod-edit-rag-badge" class="badge-rag-synced">✔ Vectorizado</span>
                                 </div>
 
-                                <div style="font-size: 0.78rem; color: var(--text-sub); line-height: 1.45;">
-                                    <strong>Modelo:</strong> <code style="color: var(--primary);">paraphrase-multilingual-MiniLM-L12-v2</code><br>
+                                <div class="volito-style-c632ae808264">
+                                    <strong>Modelo:</strong> <code class="volito-style-da0d36d3425f">paraphrase-multilingual-MiniLM-L12-v2</code><br>
                                     <strong>Dimensiones:</strong> 384 flotantes (Index HNSW pgvector)<br>
                                     <strong>Sincronización:</strong> Automática con cada guardado.
                                 </div>
 
-                                <button type="button" id="btn-sync-rag-editor" class="btn btn-secondary" onclick="syncEditorProductRAG()" style="padding: 8px 14px; font-size: 0.80rem; justify-content: center;">
+                                <button type="button" id="btn-sync-rag-editor" class="btn btn-secondary volito-style-3f391d72268e" data-legacy-click="syncEditorProductRAG()">
                                     🔄 Forzar Sincronización RAG Ahora
                                 </button>
                             </div>
                         </div>
 
                         <!-- ACCIÓN FINAL ABAJO -->
-                        <div style="display: flex; gap: 12px; justify-content: flex-end; margin-top: 6px;">
-                            <button type="button" class="btn btn-secondary" onclick="switchTab('products')" style="padding: 10px 18px; font-size: 0.88rem;">Cancelar</button>
-                            <button type="submit" id="btn-save-product-bottom" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px; font-weight: 700; font-size: 0.88rem; cursor: pointer;">
-                                <span class="save-spinner" style="display: none;">⏳</span>
+                        <div class="volito-style-f04e0e2a3d0e">
+                            <button type="button" class="btn btn-secondary volito-style-7f70cf152bc9" data-legacy-click="switchTab(&#x27;products&#x27;)">Cancelar</button>
+                            <button type="submit" id="btn-save-product-bottom" class="btn btn-primary volito-style-402db382c250">
+                                <span class="save-spinner volito-style-f2892a2e8ac7">⏳</span>
                                 <span class="save-btn-label">Guardar Producto & Sincronizar RAG</span>
                             </button>
                         </div>
@@ -1125,17 +1219,17 @@
 
         <!-- MODAL DETALLE DE ORDEN & CLIENTE WHATSAPP -->
         <div id="order-detail-modal" class="modal-backdrop">
-            <div class="modal-card" style="max-width: 740px;">
+            <div class="modal-card volito-style-53388f1e7104">
                 <div class="modal-header">
                     <div class="modal-title">
                         <span>🧾</span>
                         <span id="detail-modal-title">Detalle de Orden #</span>
                     </div>
-                    <button type="button" class="modal-close-btn" onclick="closeOrderDetailModal()">
+                    <button type="button" class="modal-close-btn" data-legacy-click="closeOrderDetailModal()">
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
-                <div class="modal-body" id="detail-modal-body" style="gap: 16px;">
+                <div class="modal-body volito-style-f192209a4459" id="detail-modal-body">
                     <!-- Llenado dinámico por JS -->
                 </div>
                 <div class="modal-footer" id="detail-modal-footer">
@@ -1146,27 +1240,27 @@
 
         <!-- MODAL PREVISUALIZACIÓN QR BANCARIO BNB -->
         <div id="order-qr-modal" class="modal-backdrop">
-            <div class="modal-card" style="max-width: 440px; text-align: center;">
+            <div class="modal-card volito-style-b37860e2a1d6">
                 <div class="modal-header">
                     <div class="modal-title">
                         <span>💳</span>
                         <span id="qr-modal-title">Código QR BNB Simple</span>
                     </div>
-                    <button type="button" class="modal-close-btn" onclick="closeOrderQrModal()">
+                    <button type="button" class="modal-close-btn" data-legacy-click="closeOrderQrModal()">
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
-                <div class="modal-body" style="align-items: center; gap: 14px; padding: 24px;">
-                    <div style="background: #ffffff; padding: 12px; border-radius: 12px; display: inline-block; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
-                        <img id="qr-modal-img" src="" alt="QR BNB" style="width: 240px; height: 240px; display: block; object-fit: contain;" />
+                <div class="modal-body volito-style-3d5e45e3582c">
+                    <div class="volito-style-3dd34afbe7d8">
+                        <img id="qr-modal-img" src="" alt="QR BNB"  class="volito-style-846efc39e81b"/>
                     </div>
-                    <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary);" id="qr-modal-amount">Bs. 0.00</div>
-                    <div style="font-size: 0.76rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace;" id="qr-modal-ref">Ref: ...</div>
-                    <div id="qr-modal-badge" style="margin-top: 4px;"></div>
+                    <div id="qr-modal-amount" class="volito-style-b90fad29e45f">Bs. 0.00</div>
+                    <div id="qr-modal-ref" class="volito-style-d48318ab95ed">Ref: ...</div>
+                    <div id="qr-modal-badge" class="volito-style-c71373e1e723"></div>
                 </div>
-                <div class="modal-footer" style="justify-content: center; gap: 10px;">
-                    <button type="button" class="btn btn-secondary" onclick="closeOrderQrModal()">Cerrar</button>
-                    <button type="button" class="btn btn-primary" id="btn-project-qr-totem" onclick="projectActiveQrOnTotem()">
+                <div class="modal-footer volito-style-15f8d2f9f51c">
+                    <button type="button" class="btn btn-secondary" data-legacy-click="closeOrderQrModal()">Cerrar</button>
+                    <button type="button" class="btn btn-primary" id="btn-project-qr-totem" data-legacy-click="projectActiveQrOnTotem()">
                         🖥️ Proyectar en Tótem
                     </button>
                 </div>
@@ -1174,17 +1268,17 @@
         </div>
 
         <!-- VISTA 6: AUDITORÍA & ALERTAS OPERATIVAS -->
-        <div id="view-alerts" class="tab-content" style="display: none;">
+        <div id="view-alerts" class="tab-content" hidden>
             <div class="table-card">
                 <div class="card-header">
                     <div>
                         <h2 class="card-title">Centro de Alertas & Auditoría de Operaciones</h2>
-                        <div class="card-subtext" style="margin-bottom: 0;">Historial de eventos de hardware, conectividad, transacciones y sincronización vectorial.</div>
+                        <div class="card-subtext volito-style-648149cea2ae">Historial de eventos de hardware, conectividad, transacciones y sincronización vectorial.</div>
                     </div>
                     <span class="status-pill normal" id="alerts-count-pill">2 Eventos</span>
                 </div>
 
-                <div class="alerts-list" id="full-alerts-list" style="margin-top: 18px;">
+                <div class="alerts-list volito-style-fb3bd801c611" id="full-alerts-list">
                     <!-- Llenado dinámico por JS -->
                 </div>
             </div>
@@ -1192,11 +1286,12 @@
     </main>
 
     <!-- SCRIPT UNIFICADO: MÉTRICAS, WEBSOCKET, AUDIO PCM Y SIMULADOR -->
-    <script src="/static/js/dashboard.js" defer></script>
+    <script src="/static/js/dashboard-security.js?v=dashboard-telemetry-fix-1" defer></script>
+    <script src="/static/js/dashboard.js?v=dashboard-telemetry-fix-1" defer></script>
 
     <!-- TOAST NOTIFICATION FLOATING CONTAINER -->
     <div id="toast-notification" class="toast-box" role="status" aria-live="polite" aria-atomic="true">
-        <span id="toast-icon" style="font-size: 1.2rem;">✅</span>
+        <span id="toast-icon" class="volito-style-199b90cae343">✅</span>
         <span id="toast-msg">Notificación</span>
     </div>
 </body>

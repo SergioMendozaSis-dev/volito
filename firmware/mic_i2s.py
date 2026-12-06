@@ -25,6 +25,7 @@ class I2sMicrophone(Microphone):
     def __init__(self):
         self.sample_rate = config.AUDIO_SAMPLE_RATE
         self.last_peak = 0
+        self.noise_gate_threshold = 0
         self._n = config.MIC_CHUNK_SAMPLES
         self._i2s = None
         self._raw = array("i", [0] * self._n)   # muestras de 32 bits tal como salen del I2S
@@ -71,8 +72,16 @@ class I2sMicrophone(Microphone):
             if v > peak:
                 peak = v
         self.last_peak = peak
+        if self.noise_gate_threshold and peak < self.noise_gate_threshold:
+            # Conserva la duración del audio, pero elimina bloques de ruido por debajo
+            # del nivel ambiente medido previamente por el MAX4466.
+            for i in range(count):
+                out[i] = 0
         data = bytes(out)
         return data if count == self._n else data[:count * 2]
+
+    def set_noise_gate_threshold(self, threshold):
+        self.noise_gate_threshold = max(0, int(threshold))
 
     def flush(self):
         """Descarta el audio que el I2S haya acumulado (al empezar a grabar)."""

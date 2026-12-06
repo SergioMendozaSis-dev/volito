@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     APP_URL: str = "http://localhost:8000"
     IOT_DEVICE_TOKEN: str
     IOT_DEVICE_ID: str = "ESP32-TOTEM-01"
+    PRIVACY_CONTACT_EMAIL: str = ""
 
     # BNB QR Simple (Golden Master QrBNB)
     BNB_ENVIRONMENT: str = "production"

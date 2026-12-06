@@ -18,13 +18,25 @@ import display
 from ws_client import WebSocketClient
 
 from mic import create_microphone
+from noise_filter import AmbientNoiseFilter
 
 mic = create_microphone()   # adaptador según config.MIC_TYPE; main solo usa la interfaz Microphone
+ambient_noise_filter = (
+    AmbientNoiseFilter()
+    if config.AMBIENT_NOISE_FILTER_ENABLED and config.MIC_TYPE == "i2s"
+    else None
+)
 
 ws = None
 server_state = "IDLE"
 button = None
 image_left = 0   # bytes de imagen que faltan por recibir (IMAGE_BEGIN + frames binarios)
+image_total = 0
+image_received = 0
+image_chunk_count = 0
+image_next_log = 0
+people_counts = {"total_in": 0, "total_out": 0, "current_occupancy": 0}
+current_temperature_c = None
 
 # Solo modo wake word: la interrupción levanta una bandera (antirrebote 300 ms).
 _button_flag = False
@@ -105,17 +117,43 @@ def send_action(action, extra=None):
     ws.send_text(json.dumps(payload))
 
 
+def read_mcu_temperature_c():
+    """Lee el sensor interno del ESP32 y devuelve grados Celsius si está disponible."""
+    try:
+        import esp32
+        if hasattr(esp32, "mcu_temperature"):
+            return round(esp32.mcu_temperature(), 1)
+        if hasattr(esp32, "raw_temperature"):
+            # En el ESP32 original, MicroPython expone esta lectura en grados Fahrenheit.
+            return round((esp32.raw_temperature() - 32) * 5 / 9, 1)
+    except Exception as exc:
+        print("No se pudo leer la temperatura interna:", exc)
+    return None
+
+
 def handle_server_message(opcode, payload):
-    global server_state, image_left
+    global server_state, image_left, image_total, image_received, image_chunk_count, image_next_log, people_counts
     if opcode == 0x2:  # binario: trozos de la imagen que anunció IMAGE_BEGIN
         if image_left > 0:
-            display.image_chunk(payload)
+            try:
+                display.image_chunk(payload)
+            except Exception as exc:
+                print("[TFT] ERROR enviando trama de imagen por SPI:", exc)
+                image_left = 0
+                return
             image_left -= len(payload)
+            image_received += len(payload)
+            image_chunk_count += 1
+            if image_received >= image_next_log or image_left <= 0:
+                print("[TFT] Imagen: %d/%d bytes, %d tramas; SPI write sin error" % (
+                    image_received, image_total, image_chunk_count
+                ))
+                image_next_log = image_received + max(1, image_total // 4)
             if image_left <= 0:
                 image_left = 0
                 import gc
                 gc.collect()
-                print("<- imagen completa")
+                print("[TFT] Transferencia terminada (%d bytes). El módulo no devuelve ACK de imagen." % image_received)
         return
     if opcode != 0x1:
         return
@@ -140,19 +178,59 @@ def handle_server_message(opcode, payload):
         server_state = new_state
         print("<- STATE:", server_state, "mood:", mood)
         display.set_state(server_state, mood=mood)
+        print("[TFT] Cara %s enviada por SPI; el módulo no confirma recepción" % server_state)
+        if server_state == "IDLE" and image_left == 0:
+            display.show_people_counts(**people_counts)
+    elif msg_type == "PEOPLE_COUNT_UPDATED":
+        total_in = data.get("total_in")
+        total_out = data.get("total_out")
+        occupancy = data.get("current_occupancy")
+        if (
+            type(total_in) is not int or total_in < 0
+            or type(total_out) is not int or total_out < 0
+            or type(occupancy) is not int or occupancy < 0
+        ):
+            print("<- Conteo de personas inválido")
+            return
+        people_counts = {
+            "total_in": total_in,
+            "total_out": total_out,
+            "current_occupancy": occupancy,
+        }
+        print("<- AFORO: entradas %d, salidas %d, actuales %d" % (
+            total_in, total_out, occupancy
+        ))
+        if server_state == "IDLE" and image_left == 0:
+            display.show_people_counts(**people_counts)
+    elif msg_type == "TEMPERATURE_ACK":
+        pass
     elif msg_type == "IMAGE_BEGIN":
         import gc
         gc.collect()
-        image_left = data.get("size", 0)
+        image_total = data.get("size", 0)
+        if type(image_total) is not int or image_total <= 0:
+            print("[TFT] IMAGE_BEGIN inválido; tamaño:", image_total)
+            image_left = 0
+            image_total = 0
+            return
+        image_left = image_total
+        image_received = 0
+        image_chunk_count = 0
+        image_next_log = max(1, image_total // 4)
         server_state = "IDLE"   # con una imagen en pantalla ya se puede volver a grabar
-        print("<- IMAGE_BEGIN:", data.get("kind"), image_left, "bytes")
+        print("[TFT] <- IMAGE_BEGIN kind=%s size=%d bytes; esperado para 240x240 RGB565: 115200" % (
+            data.get("kind"), image_total
+        ))
         display.image_begin()
+        print("[TFT] Inicio de imagen enviado; esperando tramas binarias del backend")
     elif msg_type == "DISPLAY":
         image_left = 0
         print("<- DISPLAY:", data.get("text", ""))
         display.show_text(data.get("text", ""))
     elif msg_type == "PONG":
         pass
+    elif msg_type == "TELEMETRY_ACK":
+        print("<- telemetría guardada en PostgreSQL")
 
 
 def connect_ws():
@@ -169,11 +247,12 @@ def connect_ws():
 
 
 def main():
-    global image_left, server_state
+    global image_left, server_state, ambient_noise_filter, current_temperature_c
     import gc
     gc.collect()
     display.init()
     display.set_state("IDLE")
+    print("[TFT] Cara IDLE enviada por SPI; el módulo no confirma recepción")
 
     connect_wifi()
     gc.collect()
@@ -190,11 +269,31 @@ def main():
     if not connected:
         raise OSError("Fallo crítico al conectar WebSocket")
     mic.init()
+    current_temperature_c = read_mcu_temperature_c()
+    last_temperature_sample = time.ticks_ms()
+    if current_temperature_c is not None:
+        send_action("TEMPERATURE_LIVE", {"temperature": current_temperature_c})
+    if ambient_noise_filter is not None:
+        try:
+            ambient_noise_filter.init()
+            level, calculated_threshold = ambient_noise_filter.update()
+            # El MAX4466 solo aporta una lectura y un umbral informativo al dashboard.
+            # Mantener el gate en cero evita que silencie bloques capturados por INMP441.
+            mic.set_noise_gate_threshold(0)
+            print("MAX4466 activo: ruido %d; umbral de referencia %d; gate INMP441 desactivado (0)" % (
+                level, calculated_threshold
+            ))
+        except Exception as exc:
+            # Una falla en el medidor no debe dejar inutilizable el micrófono principal.
+            print("MAX4466 no disponible; se desactiva el filtro adaptativo:", exc)
+            ambient_noise_filter = None
     init_button()
 
     last_ping = time.ticks_ms()
     last_stat = time.ticks_ms()
     last_level = time.ticks_ms()
+    last_telemetry = time.ticks_ms()
+    last_ambient_sample = time.ticks_ms()
     sent_bytes = 0
     recording = False
     rec_start = 0
@@ -307,6 +406,51 @@ def main():
             if time.ticks_diff(time.ticks_ms(), last_ping) > 7000:
                 ws.ping()
                 last_ping = time.ticks_ms()
+
+            if (
+                ambient_noise_filter is not None
+                and not recording
+                and time.ticks_diff(time.ticks_ms(), last_ambient_sample)
+                >= config.AMBIENT_NOISE_SAMPLE_INTERVAL_MS
+            ):
+                level, calculated_threshold = ambient_noise_filter.update()
+                # La medición del MAX se muestra, pero nunca controla el micrófono de voz.
+                mic.set_noise_gate_threshold(0)
+                last_ambient_sample = time.ticks_ms()
+                send_action("AMBIENT_NOISE_LIVE", {
+                    "ambient_noise": level,
+                    "noise_gate_threshold": calculated_threshold,
+                })
+
+            now = time.ticks_ms()
+            if time.ticks_diff(now, last_temperature_sample) >= config.MCU_TEMPERATURE_SAMPLE_INTERVAL_MS:
+                current_temperature_c = read_mcu_temperature_c()
+                last_temperature_sample = now
+                if current_temperature_c is not None:
+                    send_action("TEMPERATURE_LIVE", {"temperature": current_temperature_c})
+
+            if time.ticks_diff(now, last_telemetry) >= config.IOT_TELEMETRY_INTERVAL_MS:
+                gc.collect()
+                telemetry = {
+                    "free_heap": gc.mem_free(),
+                    "audio_peak": min(65535, int(getattr(mic, "last_peak", 0)) * 2),
+                }
+                if ambient_noise_filter is not None:
+                    telemetry["ambient_noise"] = ambient_noise_filter.level
+                if current_temperature_c is not None:
+                    telemetry["temperature"] = current_temperature_c
+                try:
+                    wlan = network.WLAN(network.STA_IF)
+                    if wlan.isconnected():
+                        rssi = wlan.status("rssi")
+                        if isinstance(rssi, int):
+                            telemetry["wifi_rssi"] = rssi
+                except Exception:
+                    # Algunas builds de MicroPython no exponen RSSI por status("rssi").
+                    pass
+                send_action("TELEMETRY", telemetry)
+                last_telemetry = time.ticks_ms()
+                print("-> telemetría", telemetry)
         except OSError as exc:
             print("Error de red:", exc)
             try:

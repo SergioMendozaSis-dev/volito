@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1450" height="700" viewBox="0 0 1450 700" role="img" aria-labelledby="title desc">
+<title id="title">Arquitectura del dashboard Angular</title><desc id="desc">Dashboard Angular consulta métricas a FastAPI por HTTP cada ocho segundos y recibe eventos por WebSocket. FastAPI usa PostgreSQL y el gestor IoT en memoria.</desc>
+<defs><marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#47758c"/></marker><marker id="arrow2" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#558269"/></marker><marker id="arrowStart" markerWidth="12" markerHeight="12" refX="2" refY="5" orient="auto"><path d="M10 0 L0 5 L10 10 Z" fill="#558269"/></marker></defs>
+<rect width="1450" height="700" fill="#fff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24343d}.title{font-size:34px;font-weight:700}.sub{font-size:20px;fill:#61737d}.node{fill:#eef4f7;stroke:#49778e;stroke-width:2}.green{fill:#edf5ef;stroke:#648b70;stroke-width:2}.gold{fill:#f7f2e8;stroke:#a38a59;stroke-width:2}.purple{fill:#f1eef8;stroke:#79689e;stroke-width:2}.red{fill:#fbf0ef;stroke:#aa6b67;stroke-width:2}.head{font-size:24px;font-weight:700}.body{font-size:19px;fill:#465963}.edge{stroke:#47758c;stroke-width:4;fill:none;marker-end:url(#arrow)}.edge2{stroke:#558269;stroke-width:4;fill:none;marker-end:url(#arrow2)}.both{stroke:#558269;stroke-width:4;fill:none;marker-start:url(#arrowStart);marker-end:url(#arrow2)}.dashed{stroke:#a26b57;stroke-width:4;stroke-dasharray:10 8;fill:none;marker-end:url(#arrow)}.label{font-size:17px;fill:#435b66}.life{stroke:#aab8be;stroke-width:2;stroke-dasharray:8 8}.msg{stroke:#47758c;stroke-width:3;fill:none;marker-end:url(#arrow)}.ret{stroke:#558269;stroke-width:3;stroke-dasharray:8 6;fill:none;marker-end:url(#arrow2)}</style>
+<text class="title" x="60" y="65" text-anchor="start">Arquitectura del dashboard</text>
+<text class="sub" x="60" y="102" text-anchor="start">Bloque Mermaid de arquitectura del punto 6</text>
+<rect class="purple" x="100" y="235" width="320" height="140" rx="16"/><text class="head" x="260.0" y="287.0" text-anchor="middle">Dashboard Angular</text><text class="body" x="260.0" y="321.0" text-anchor="middle">KPI, gráficas y estado IoT</text>
+<rect class="green" x="565" y="235" width="340" height="140" rx="16"/><text class="head" x="735.0" y="287.0" text-anchor="middle">FastAPI</text><text class="body" x="735.0" y="321.0" text-anchor="middle">API y agregación de métricas</text>
+<rect class="gold" x="1030" y="150" width="330" height="130" rx="16"/><text class="head" x="1195.0" y="197.0" text-anchor="middle">PostgreSQL</text><text class="body" x="1195.0" y="231.0" text-anchor="middle">ventas, leads, mensajes y eventos</text>
+<rect class="node" x="1030" y="390" width="330" height="130" rx="16"/><text class="head" x="1195.0" y="437.0" text-anchor="middle">Gestor IoT</text><text class="body" x="1195.0" y="471.0" text-anchor="middle">conexiones y telemetría activa</text>
+<path class="edge" d="M420 290 H565"/>
+<text class="label" x="492" y="265" text-anchor="middle">HTTP cada 8 s</text>
+<path class="both" d="M565 340 H420"/>
+<text class="label" x="492" y="372" text-anchor="middle">WebSocket en vivo</text>
+<path class="edge2" d="M905 270 L1030 215"/>
+<path class="edge" d="M905 340 L1030 450"/>
+</svg>

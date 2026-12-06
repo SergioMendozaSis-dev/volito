@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="850" viewBox="0 0 1500 850" role="img" aria-labelledby="title desc">
+<title id="title">Secuencia firmware MicroPython</title><desc id="desc">Usuario, ESP32 MicroPython, FastAPI y pantalla ST7789. Mensajes y orden tomados del Mermaid original de la Pregunta 5.</desc>
+<defs><marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#47758c"/></marker><marker id="arrow2" markerWidth="12" markerHeight="12" refX="10" refY="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#558269"/></marker><marker id="arrowStart" markerWidth="12" markerHeight="12" refX="2" refY="5" orient="auto"><path d="M10 0 L0 5 L10 10 Z" fill="#558269"/></marker></defs>
+<rect width="1500" height="850" fill="#fff"/>
+<style>text{font-family:Arial,Helvetica,sans-serif;fill:#24343d}.title{font-size:34px;font-weight:700}.sub{font-size:20px;fill:#61737d}.node{fill:#eef4f7;stroke:#49778e;stroke-width:2}.green{fill:#edf5ef;stroke:#648b70;stroke-width:2}.gold{fill:#f7f2e8;stroke:#a38a59;stroke-width:2}.purple{fill:#f1eef8;stroke:#79689e;stroke-width:2}.red{fill:#fbf0ef;stroke:#aa6b67;stroke-width:2}.head{font-size:24px;font-weight:700}.body{font-size:19px;fill:#465963}.edge{stroke:#47758c;stroke-width:4;fill:none;marker-end:url(#arrow)}.edge2{stroke:#558269;stroke-width:4;fill:none;marker-end:url(#arrow2)}.both{stroke:#558269;stroke-width:4;fill:none;marker-start:url(#arrowStart);marker-end:url(#arrow2)}.dashed{stroke:#a26b57;stroke-width:4;stroke-dasharray:10 8;fill:none;marker-end:url(#arrow)}.label{font-size:17px;fill:#435b66}.life{stroke:#aab8be;stroke-width:2;stroke-dasharray:8 8}.msg{stroke:#47758c;stroke-width:3;fill:none;marker-end:url(#arrow)}.ret{stroke:#558269;stroke-width:3;stroke-dasharray:8 6;fill:none;marker-end:url(#arrow2)}</style>
+<text class="title" x="65" y="65" text-anchor="start">Secuencia de captura y respuesta del nodo</text>
+<text class="sub" x="65" y="102" text-anchor="start">Flujo documentado en el Mermaid de la Pregunta 5</text>
+<rect class="node" x="45" y="145" width="270" height="68" rx="12"/>
+<text class="head" x="180" y="188" text-anchor="middle">Usuario</text>
+<line class="life" x1="180" y1="213" x2="180" y2="770"/>
+<rect class="node" x="405" y="145" width="270" height="68" rx="12"/>
+<text class="head" x="540" y="188" text-anchor="middle">ESP32 MicroPython</text>
+<line class="life" x1="540" y1="213" x2="540" y2="770"/>
+<rect class="node" x="765" y="145" width="270" height="68" rx="12"/>
+<text class="head" x="900" y="188" text-anchor="middle">FastAPI</text>
+<line class="life" x1="900" y1="213" x2="900" y2="770"/>
+<rect class="node" x="1125" y="145" width="270" height="68" rx="12"/>
+<text class="head" x="1260" y="188" text-anchor="middle">Pantalla ST7789</text>
+<line class="life" x1="1260" y1="213" x2="1260" y2="770"/>
+<path class="msg" d="M180 270 H540"/>
+<text class="label" x="360.0" y="260" text-anchor="middle">Mantiene pulsado GPIO13 y habla</text>
+<path class="msg" d="M540 332 H1260"/>
+<text class="label" x="900.0" y="322" text-anchor="middle">Muestra LISTENING</text>
+<path class="msg" d="M540 394 H900"/>
+<text class="label" x="720.0" y="384" text-anchor="middle">START_SPEECH por WebSocket</text>
+<path class="msg" d="M540 456 H900"/>
+<text class="label" x="720.0" y="446" text-anchor="middle">Bloques binarios PCM del INMP441</text>
+<path class="msg" d="M180 518 H540"/>
+<text class="label" x="360.0" y="508" text-anchor="middle">Suelta el pulsador</text>
+<path class="msg" d="M540 580 H900"/>
+<text class="label" x="720.0" y="570" text-anchor="middle">Último bloque y END_SPEECH</text>
+<path class="ret" d="M900 642 H540"/>
+<text class="label" x="720.0" y="632" text-anchor="middle">STATE y DISPLAY (o imagen)</text>
+<path class="msg" d="M540 704 H1260"/>
+<text class="label" x="900.0" y="694" text-anchor="middle">Muestra estado y respuesta</text>
+</svg>

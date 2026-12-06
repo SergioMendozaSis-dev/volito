@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS iot_measurements (
     device_id VARCHAR(80) NOT NULL
         REFERENCES iot_devices(device_id) ON UPDATE CASCADE ON DELETE RESTRICT,
     metric VARCHAR(24) NOT NULL
-        CHECK (metric IN ('temperature', 'wifi_rssi', 'free_heap', 'audio_peak')),
+        CHECK (metric IN ('temperature', 'wifi_rssi', 'free_heap', 'audio_peak', 'ambient_noise')),
     value NUMERIC(14, 3) NOT NULL,
     unit VARCHAR(12) NOT NULL,
     metadata JSONB NOT NULL DEFAULT '{}'::jsonb
@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS iot_measurements (
         (metric = 'temperature' AND unit = 'C' AND value BETWEEN -40 AND 125) OR
         (metric = 'wifi_rssi' AND unit = 'dBm' AND value BETWEEN -127 AND 0) OR
         (metric = 'free_heap' AND unit = 'bytes' AND value BETWEEN 0 AND 4294967295) OR
-        (metric = 'audio_peak' AND unit = 'level' AND value BETWEEN 0 AND 65535)
+        (metric = 'audio_peak' AND unit = 'level' AND value BETWEEN 0 AND 65535) OR
+        (metric = 'ambient_noise' AND unit = 'adc' AND value BETWEEN 0 AND 65535)
     )
 );
 

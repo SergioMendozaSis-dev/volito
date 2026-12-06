@@ -30,7 +30,8 @@ class DetectionService:
             self.labels[0] = "person"
         
         # Load TFLite model
-        self.interpreter = Interpreter(model_path=MODEL_PATH)
+        # Aprovecha los dos vCPU asignados al entorno local para acelerar XNNPACK.
+        self.interpreter = Interpreter(model_path=MODEL_PATH, num_threads=2)
         self.interpreter.allocate_tensors()
         
         self.input_details = self.interpreter.get_input_details()

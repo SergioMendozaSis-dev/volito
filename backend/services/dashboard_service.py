@@ -389,11 +389,13 @@ class DashboardService:
                 "device_id": telem.get("device_id") or "ESP32-S3-TOTEM",
                 "tipo": "Físico (ESP32-S3)",
                 "status": "Online",
-                "wifi_rssi": telem.get("wifi_rssi", -56),
-                "temperature": telem.get("temperature", 38.2),
-                "free_heap": telem.get("free_heap", 148000),
+                "wifi_rssi": telem.get("wifi_rssi"),
+                "temperature": telem.get("temperature"),
+                "free_heap": telem.get("free_heap"),
+                "ambient_noise": telem.get("ambient_noise"),
+                "noise_gate_threshold": telem.get("noise_gate_threshold"),
                 "pantalla": "ST7789 (240x240)",
-                "audio": "I2S DMA (INMP441/MAX98357A)",
+                "audio": "INMP441 I2S + MAX4466 filtro ambiente",
             })
 
         for m_id in iot_manager.monitor_connections:
@@ -405,6 +407,7 @@ class DashboardService:
                 "wifi_rssi": 0,
                 "temperature": 25.0,
                 "free_heap": 512000,
+                "ambient_noise": None,
                 "pantalla": "TFT Canvas 240x240",
                 "audio": "WebAudio API",
             })
@@ -418,6 +421,7 @@ class DashboardService:
                 "wifi_rssi": -99,
                 "temperature": None,
                 "free_heap": None,
+                "ambient_noise": None,
                 "pantalla": "ST7789 (Sin señal)",
                 "audio": "En espera",
             })

@@ -145,6 +145,7 @@ def wrap_text(text):
 
 
 def init():
+    print("[TFT] Iniciando ST7789 240x240; SPI=%d Hz, modo 3" % config.TFT_SPI_BAUD)
     rst.value(1); time.sleep_ms(100)
     rst.value(0); time.sleep_ms(100)
     rst.value(1); time.sleep_ms(200)
@@ -152,10 +153,12 @@ def init():
     _command(0x11); time.sleep_ms(150)   # SLPOUT
     _command(0x3A, b"\x55")               # RGB565
     _command(0x36, b"\x00")
+    _command(0xB0, b"\x00\xF0")          # RAMCTRL: formato RGB565, orden big-endian
     _command(0x21)                         # INVON (requerido por este módulo)
     _command(0x13)                         # NORON
     _command(0x29); time.sleep_ms(100)   # DISPON
     fill_rect(0, 0, WIDTH, HEIGHT, NAVY)
+    print("[TFT] Inicialización y fondo enviados por SPI; LCD sin retorno MISO para confirmar recepción")
 
 
 # ------------------------------------------------------------------ cara del bot
@@ -297,6 +300,7 @@ def _erase_zones(old_r, new_r, old_state):
     fill_rect(60, 150, 120, 56, BLACK)                               # boca
     fill_rect(22, 136, 30, 30, BLACK)                                # mejillas
     fill_rect(188, 136, 30, 30, BLACK)
+    fill_rect(0, 216, WIDTH, 24, BLACK)                                # franja de estado / aforo
     if old_state in ("LISTENING", "THINKING"):                       # barras / texto de abajo
         fill_rect(0, 200, WIDTH, 40, BLACK)
 
@@ -329,6 +333,24 @@ def set_state(state, mood="neutral"):
         for i in range(3):
             fill_circle(112 + i * 14, 209, 3, CYAN)
     _next_blink = time.ticks_add(time.ticks_ms(), 3000)
+
+
+def show_people_counts(total_in, total_out, current_occupancy):
+    """Muestra el aforo en la franja inferior sin tapar la cara del tótem."""
+    if _screen != "face" or _state != "IDLE":
+        return
+    fill_rect(0, 216, WIDTH, 24, BLACK)
+    text = "IN {} OUT {} AF {}".format(
+        _compact_count(total_in),
+        _compact_count(total_out),
+        _compact_count(current_occupancy),
+    )
+    x = max(0, (WIDTH - len(text) * 6) // 2)
+    draw_text(x, 224, text, CYAN, scale=1)
+
+
+def _compact_count(value):
+    return str(value) if value < 1000 else "999+"
 
 
 def tick():
@@ -384,6 +406,7 @@ def image_begin():
     """Prepara la pantalla para recibir una imagen RGB565 240x240 (big-endian) por trozos."""
     _set_window(0, 0, WIDTH - 1, HEIGHT - 1)
     dc.value(1)
+    print("[TFT] Ventana 240x240 preparada para datos RGB565")
 
 
 def image_chunk(data):

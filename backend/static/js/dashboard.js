@@ -13,19 +13,33 @@ let ws = null;
             })[char]);
         }
 
-        function safeJsArg(value) {
-            return escapeHtml(JSON.stringify(String(value ?? '')));
+        function actionAttrs(action, args = []) {
+            return `data-action="${action}" data-action-args="${escapeHtml(JSON.stringify(args))}"`;
+        }
+
+        function setDisplayClass(element, display) {
+            if (!element) return;
+            const classes = ['u-display-none', 'u-display-flex', 'u-display-block', 'u-display-inline-flex', 'u-display-inline-block'];
+            element.classList.remove(...classes);
+            const classByDisplay = {
+                none: 'u-display-none',
+                flex: 'u-display-flex',
+                block: 'u-display-block',
+                'inline-flex': 'u-display-inline-flex',
+                'inline-block': 'u-display-inline-block'
+            };
+            if (classByDisplay[display]) element.classList.add(classByDisplay[display]);
         }
 
         function safeImageUrl(value, fallback = '/iot/product-image/catalogo-general') {
             const raw = String(value ?? '').trim();
             try {
                 const parsed = new URL(raw, window.location.origin);
-                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return fallback;
+                if (parsed.username || parsed.password) return fallback;
                 if (parsed.origin === window.location.origin) {
                     return `${parsed.pathname}${parsed.search}`;
                 }
-                return parsed.href;
+                return parsed.protocol === 'https:' ? parsed.href : fallback;
             } catch (_) {
                 return fallback;
             }
@@ -34,6 +48,17 @@ let ws = null;
         function safeNumber(value, fallback = 0) {
             const parsed = Number(value);
             return Number.isFinite(parsed) ? parsed : fallback;
+        }
+
+        function updateGatewaySummary() {
+            const endpoint = document.getElementById('iot-gateway-endpoint');
+            const security = document.getElementById('iot-gateway-security');
+            const detail = document.getElementById('iot-gateway-transport-detail');
+            const isSecure = window.location.protocol === 'https:';
+            const wsProtocol = isSecure ? 'wss:' : 'ws:';
+            if (endpoint) endpoint.textContent = `${wsProtocol}//${window.location.host}/ws/iot`;
+            if (security) security.textContent = isSecure ? 'WSS + TLS' : 'WS local';
+            if (detail) detail.textContent = isSecure ? 'conexión protegida' : 'sin TLS en este entorno';
         }
 
         const voiceInputEl = document.getElementById('voice-text-input');
@@ -52,8 +77,26 @@ let ws = null;
         const byokProviderEl = document.getElementById('byok-provider');
         const byokKeyInputEl = document.getElementById('byok-key-input');
         const byokStatusEl = document.getElementById('byok-status');
+        const visionImageEl = document.getElementById('vision-frame-image');
+        const visionPlaceholderEl = document.getElementById('vision-frame-placeholder');
+        const visionStatusEl = document.getElementById('vision-preview-status');
+        const visionToggleButtonEl = document.getElementById('btn-vision-preview');
+        let visionPreviewActive = false;
+        let visionPreviewTimer = null;
+        let visionObjectUrl = null;
+        let visionLastSequence = null;
+        let visionLastLeaseRenewal = 0;
 
         let lastMetricsData = null;
+        const ambientNoiseHistory = [];
+        let ambientNoiseLatest = null;
+        let ambientNoiseLastMessageAt = 0;
+        const AMBIENT_NOISE_HISTORY_LIMIT = 60;
+        let temperatureHistory = [];
+        let temperatureLastMessageAt = 0;
+        let temperatureHistoryLoad = null;
+        const TEMPERATURE_HISTORY_WINDOW_MS = 60 * 60 * 1000;
+        const TEMPERATURE_HISTORY_LIMIT = 720;
 
         const tabConfigs = {
             dashboard: {
@@ -69,6 +112,11 @@ let ws = null;
             devices: {
                 title: 'Flota de Dispositivos IoT',
                 subtitle: 'Monitoreo en vivo de tótems ESP32-S3, telemetría de hardware, Wi-Fi y periféricos.',
+                toggleBtn: '📡 Consola del Tótem ("El Bicho")'
+            },
+            vision: {
+                title: 'Visión Artificial y Aforo',
+                subtitle: 'Cámara IP, línea virtual y conteo de entradas y salidas procesados por VisionAI.',
                 toggleBtn: '📡 Consola del Tótem ("El Bicho")'
             },
             sales: {
@@ -94,13 +142,14 @@ let ws = null;
         };
 
         function switchTab(tabName) {
-            const allTabs = ['dashboard', 'simulator', 'devices', 'sales', 'products', 'product-edit', 'alerts'];
+            const allTabs = ['dashboard', 'simulator', 'devices', 'vision', 'sales', 'products', 'product-edit', 'alerts'];
             const targetTab = allTabs.includes(tabName) ? tabName : 'dashboard';
+            if (targetTab !== 'vision') stopVisionPreview();
 
             allTabs.forEach(t => {
                 const viewEl = document.getElementById('view-' + t);
                 const navEl = document.getElementById('nav-' + t);
-                if (viewEl) viewEl.style.display = (t === targetTab) ? 'block' : 'none';
+                if (viewEl) viewEl.hidden = t !== targetTab;
                 if (navEl) {
                     if (targetTab === 'product-edit' && t === 'products') {
                         navEl.classList.add('active');
@@ -139,15 +188,132 @@ let ws = null;
                 if (targetTab === 'devices') renderDevicesView(lastMetricsData.dispositivos_activos, lastMetricsData.metadata);
                 if (targetTab === 'alerts') renderAlertsView(lastMetricsData.alertas_recientes);
             }
+            if (targetTab === 'devices') {
+                fetchTemperatureHistory();
+                requestAnimationFrame(() => {
+                    drawAmbientNoiseChart();
+                    drawTemperatureChart();
+                });
+            }
         }
 
         function toggleTabs() {
-            const allTabs = ['dashboard', 'simulator', 'devices', 'sales', 'products', 'alerts'];
+            const allTabs = ['dashboard', 'simulator', 'devices', 'vision', 'sales', 'products', 'alerts'];
             const activeTab = allTabs.find(t => {
                 const el = document.getElementById('view-' + t);
-                return el && el.style.display !== 'none';
+                return el && !el.hidden;
             }) || 'dashboard';
             switchTab(activeTab === 'simulator' ? 'dashboard' : 'simulator');
+        }
+
+        function setVisionStatus(label, state = 'warn') {
+            if (!visionStatusEl) return;
+            visionStatusEl.textContent = label;
+            visionStatusEl.classList.remove('normal', 'warn', 'danger');
+            visionStatusEl.classList.add(state);
+        }
+
+        function clearVisionImage() {
+            if (visionImageEl) {
+                visionImageEl.hidden = true;
+                visionImageEl.classList.remove('is-visible');
+                visionImageEl.removeAttribute('src');
+            }
+            if (visionPlaceholderEl) visionPlaceholderEl.hidden = false;
+            if (visionObjectUrl) {
+                URL.revokeObjectURL(visionObjectUrl);
+                visionObjectUrl = null;
+            }
+            visionLastSequence = null;
+        }
+
+        function stopVisionPreview() {
+            const wasActive = visionPreviewActive;
+            visionPreviewActive = false;
+            if (visionPreviewTimer) {
+                window.clearTimeout(visionPreviewTimer);
+                visionPreviewTimer = null;
+            }
+            if (visionToggleButtonEl) visionToggleButtonEl.textContent = 'Iniciar vista en vivo';
+            if (visionImageEl) clearVisionImage();
+            if (visionStatusEl) setVisionStatus('Vista detenida', 'warn');
+            visionLastLeaseRenewal = 0;
+            if (wasActive) {
+                fetch('/iot/vision/preview', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ enabled: false })
+                }).catch(() => {});
+            }
+        }
+
+        async function pollVisionFrame() {
+            if (!visionPreviewActive) return;
+            try {
+                if (Date.now() - visionLastLeaseRenewal >= 4000) {
+                    const leaseResponse = await fetch('/iot/vision/preview', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ enabled: true })
+                    });
+                    if (!leaseResponse.ok) throw new Error(`HTTP ${leaseResponse.status}`);
+                    visionLastLeaseRenewal = Date.now();
+                }
+                if (!visionPreviewActive) return;
+                const response = await fetch('/iot/vision/frame', {
+                    method: 'GET',
+                    cache: 'no-store',
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'image/jpeg' }
+                });
+                if (response.status === 401) {
+                    stopVisionPreview();
+                    window.location.assign('/iot/login');
+                    return;
+                }
+                if (response.status === 204) {
+                    clearVisionImage();
+                    setVisionStatus('Esperando VisionAI', 'warn');
+                } else if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                } else {
+                    if (!visionPreviewActive) return;
+                    const sequence = response.headers.get('X-Frame-Sequence');
+                    if (sequence !== visionLastSequence) {
+                        const frameBlob = await response.blob();
+                        if (!visionPreviewActive) return;
+                        const nextUrl = URL.createObjectURL(frameBlob);
+                        const oldUrl = visionObjectUrl;
+                        visionObjectUrl = nextUrl;
+                        visionLastSequence = sequence;
+                        if (visionImageEl) {
+                            visionImageEl.src = nextUrl;
+                            visionImageEl.hidden = false;
+                            visionImageEl.classList.add('is-visible');
+                        }
+                        if (visionPlaceholderEl) visionPlaceholderEl.hidden = true;
+                        if (oldUrl) URL.revokeObjectURL(oldUrl);
+                    }
+                    setVisionStatus('Cámara en vivo', 'normal');
+                }
+            } catch (error) {
+                clearVisionImage();
+                setVisionStatus('Sin conexión con el backend', 'danger');
+            } finally {
+                if (visionPreviewActive) visionPreviewTimer = window.setTimeout(pollVisionFrame, 60);
+            }
+        }
+
+        function toggleVisionPreview() {
+            if (visionPreviewActive) {
+                stopVisionPreview();
+                return;
+            }
+            visionPreviewActive = true;
+            if (visionToggleButtonEl) visionToggleButtonEl.textContent = 'Detener vista';
+            visionLastLeaseRenewal = 0;
+            setVisionStatus('Conectando…', 'warn');
+            pollVisionFrame();
         }
 
         function setQuickPrompt(text) {
@@ -171,16 +337,12 @@ let ws = null;
             const icon = document.getElementById('audio-mute-icon');
             const label = document.getElementById('audio-mute-label');
             if (!btn) return;
+            btn.classList.toggle('audio-muted', isAudioMuted);
+            btn.classList.toggle('audio-active', !isAudioMuted);
             if (isAudioMuted) {
-                btn.style.borderColor = 'rgba(239, 68, 68, 0.4)';
-                btn.style.color = '#f87171';
-                btn.style.background = 'rgba(239, 68, 68, 0.1)';
                 if (icon) icon.textContent = '🔇';
                 if (label) label.textContent = 'Audio Silenciado';
             } else {
-                btn.style.borderColor = 'rgba(0, 229, 117, 0.4)';
-                btn.style.color = '#00e575';
-                btn.style.background = 'rgba(0, 229, 117, 0.1)';
                 if (icon) icon.textContent = '🔊';
                 if (label) label.textContent = 'Audio Activo';
             }
@@ -259,10 +421,10 @@ let ws = null;
             }
 
             if (!visualOverlayLocked) {
-                previewImgEl.style.display = 'none';
-                paidBoxEl.style.display = 'none';
-                faceBoxEl.style.display = 'flex';
-                backFaceBtnEl.style.display = 'none';
+                setDisplayClass(previewImgEl, 'none');
+                setDisplayClass(paidBoxEl, 'none');
+                setDisplayClass(faceBoxEl, 'flex');
+                setDisplayClass(backFaceBtnEl, 'none');
                 const descriptions = {
                     IDLE: 'El Bicho en espera (IDLE)',
                     LISTENING: 'El Bicho escuchando micrófono...',
@@ -276,22 +438,22 @@ let ws = null;
         function updateTftPreview(imageUrl, label) {
             if (!imageUrl) return;
             visualOverlayLocked = true;
-            paidBoxEl.style.display = 'none';
-            faceBoxEl.style.display = 'none';
+            setDisplayClass(paidBoxEl, 'none');
+            setDisplayClass(faceBoxEl, 'none');
             const previewUrl = new URL(imageUrl, window.location.href);
             previewUrl.searchParams.set('_preview', Date.now().toString());
             previewImgEl.src = previewUrl.toString();
-            previewImgEl.style.display = 'block';
-            backFaceBtnEl.style.display = 'block';
+            setDisplayClass(previewImgEl, 'block');
+            setDisplayClass(backFaceBtnEl, 'block');
             captionEl.textContent = label || 'Imagen 240x240 cargada';
         }
 
         function showTftPaidScreen(orderId, amount, message) {
             visualOverlayLocked = true;
-            previewImgEl.style.display = 'none';
-            faceBoxEl.style.display = 'none';
-            paidBoxEl.style.display = 'flex';
-            backFaceBtnEl.style.display = 'block';
+            setDisplayClass(previewImgEl, 'none');
+            setDisplayClass(faceBoxEl, 'none');
+            setDisplayClass(paidBoxEl, 'flex');
+            setDisplayClass(backFaceBtnEl, 'block');
             paidAmountEl.textContent = amount || 'Bs. 140.00';
             paidOrderEl.textContent = (orderId || 'ORD-7158e33a').slice(0, 18);
             captionEl.textContent = message || '¡Pago recibido con éxito!';
@@ -323,6 +485,9 @@ let ws = null;
                 const shouldUnlock = forceFaceOnState || st === 'LISTENING' || st === 'THINKING' || st === 'SPEAKING' || st === 'IDLE';
                 showRobotFace(st, shouldUnlock);
             } else if (ev.type === 'BOT_REPLY' && (ev.message || ev.text)) {
+                if (typeof ev.tokens_used === 'number') {
+                    tokenBadgeEl.textContent = `Tokens: ${ev.tokens_used} tokens`;
+                }
                 appendLog(`Donnie -> "${ev.message || ev.text}"`);
                 showRobotFace('SPEAKING', true);
             }
@@ -342,7 +507,10 @@ let ws = null;
                     const isStateBtn = ['idle', 'listening', 'thinking', 'speaking'].includes(eventName);
                     handleVisualEventPayload(data.payload, isStateBtn);
                 }
-                appendLog(`POST /iot/simulate/${eventName} -> notificados: ${data.clients_notified}`);
+                const imageInfo = ['product', 'qr'].includes(eventName)
+                    ? ` · ESP32 recibió imagen: ${data.image_devices_notified ?? 0}`
+                    : '';
+                appendLog(`POST /iot/simulate/${eventName} -> clientes: ${data.clients_notified}${imageInfo}`);
             } catch (err) {
                 appendLog(`Error al disparar ${eventName}: ${err}`);
             }
@@ -368,6 +536,12 @@ let ws = null;
 
         let recognition = null;
         let isRecordingSpeech = false;
+        let speechListeningTimeout = null;
+        let speechRecognitionText = '';
+        let speechRecognitionPreviousInput = '';
+        let speechRecognitionError = null;
+        const SPEECH_LISTENING_TIMEOUT_MS = 15000;
+        const VOICE_TURN_TIMEOUT_MS = 60000;
 
         function initSpeechRecognition() {
             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -382,11 +556,24 @@ let ws = null;
 
             rec.onstart = function() {
                 isRecordingSpeech = true;
+                speechRecognitionText = '';
+                speechRecognitionError = null;
+                speechRecognitionPreviousInput = voiceInputEl?.value || '';
+                if (speechListeningTimeout) window.clearTimeout(speechListeningTimeout);
+                speechListeningTimeout = window.setTimeout(() => {
+                    if (!isRecordingSpeech) return;
+                    appendLog('[MIC] Se agotó el tiempo de escucha; cierro el micrófono.');
+                    try {
+                        recognition.stop();
+                    } catch (e) {
+                        stopSpeechRecording();
+                        showRobotFace('IDLE', true);
+                    }
+                }, SPEECH_LISTENING_TIMEOUT_MS);
                 const btn = document.getElementById('btn-mic');
                 if (btn) {
-                    btn.innerHTML = '🔴 Escuchando...';
-                    btn.style.background = '#ef4444';
-                    btn.style.borderColor = '#dc2626';
+                    btn.textContent = '🔴 Escuchando...';
+                    btn.classList.add('is-recording');
                 }
                 showRobotFace('LISTENING', true);
                 appendLog('[MIC] Micrófono abierto. Hablá ahora...');
@@ -394,26 +581,37 @@ let ws = null;
 
             rec.onresult = function(event) {
                 let transcript = '';
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                for (let i = 0; i < event.results.length; ++i) {
                     transcript += event.results[i][0].transcript;
                 }
+                speechRecognitionText = transcript.trim();
                 if (voiceInputEl) {
-                    voiceInputEl.value = transcript;
+                    voiceInputEl.value = speechRecognitionText || speechRecognitionPreviousInput;
                 }
             };
 
             rec.onerror = function(event) {
                 console.error('Speech error', event);
+                speechRecognitionError = event.error || 'unknown';
                 appendLog(`[MIC] Aviso de micrófono: ${event.error}`);
                 stopSpeechRecording();
+                showRobotFace('IDLE', true);
             };
 
             rec.onend = function() {
                 stopSpeechRecording();
-                const text = (voiceInputEl.value || '').trim();
+                const text = speechRecognitionText.trim();
                 if (text) {
+                    if (voiceInputEl) voiceInputEl.value = text;
                     sendVoiceTurn();
+                } else {
+                    if (voiceInputEl) voiceInputEl.value = speechRecognitionPreviousInput;
+                    showRobotFace('IDLE', true);
+                    if (!speechRecognitionError) {
+                        appendLog('[MIC] No detecté voz. El Bicho volvió a IDLE; revisá el micrófono o probá escribiendo el mensaje.');
+                    }
                 }
+                speechRecognitionError = null;
             };
 
             return rec;
@@ -430,6 +628,9 @@ let ws = null;
                         recognition.start();
                     } catch (e) {
                         console.warn(e);
+                        appendLog(`[MIC] No se pudo iniciar la escucha: ${e.message || e}`);
+                        stopSpeechRecording();
+                        showRobotFace('IDLE', true);
                     }
                 } else {
                     sendVoiceTurn();
@@ -439,11 +640,14 @@ let ws = null;
 
         function stopSpeechRecording() {
             isRecordingSpeech = false;
+            if (speechListeningTimeout) {
+                window.clearTimeout(speechListeningTimeout);
+                speechListeningTimeout = null;
+            }
             const btn = document.getElementById('btn-mic');
             if (btn) {
-                btn.innerHTML = '🎤 Dictar por Micrófono';
-                btn.style.background = '#0f172a';
-                btn.style.borderColor = '#334155';
+                btn.textContent = '🎤 Dictar por Micrófono';
+                btn.classList.remove('is-recording');
             }
         }
 
@@ -455,13 +659,16 @@ let ws = null;
             }
             showRobotFace('THINKING', true);
             appendLog(`Usuario -> "${text}"`);
+            const controller = new AbortController();
+            const timeoutId = window.setTimeout(() => controller.abort(), VOICE_TURN_TIMEOUT_MS);
             try {
                 const res = await fetch('/iot/voice-turn', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                     },
-                    body: JSON.stringify({ text, device_id: 'ESP32-TOTEM-01' })
+                    body: JSON.stringify({ text, device_id: 'ESP32-TOTEM-01' }),
+                    signal: controller.signal,
                 });
                 if (!res.ok) {
                     const errBody = await res.json().catch(() => ({}));
@@ -473,17 +680,26 @@ let ws = null;
                 if (typeof data.tokens_used === 'number') {
                     tokenBadgeEl.textContent = `Tokens: ${data.tokens_used} tokens`;
                 }
-                if (data.visual_event) {
+                if (data.status === 'ignored' || (!data.message && !data.visual_event)) {
+                    showRobotFace('IDLE', true);
+                    appendLog('[VOZ] No se recibió una frase para procesar.');
+                } else if (data.visual_event) {
                     handleVisualEventPayload(data.visual_event, false);
                 } else {
                     showRobotFace('SPEAKING', true);
                 }
                 appendLog(
-                    `Donnie (${data.intent}) [${data.tokens_used ?? 0} tokens] -> "${data.message}" (${data.pcm_bytes_sent} bytes PCM)`
+                    `Donnie (${data.intent}) [${data.tokens_used ?? 0} tokens] -> "${data.message}" (${data.pcm_bytes_sent} bytes PCM; imagen recibida por ESP32: ${data.image_devices_notified ?? 0})`
                 );
             } catch (err) {
-                appendLog(`Error en /iot/voice-turn: ${err}`);
+                if (err.name === 'AbortError') {
+                    appendLog('[VOZ] El backend tardó más de 60 s. Cancelé la espera y volví a IDLE; revisá los logs del backend.');
+                } else {
+                    appendLog(`Error en /iot/voice-turn: ${err}`);
+                }
                 showRobotFace('IDLE', true);
+            } finally {
+                window.clearTimeout(timeoutId);
             }
         }
 
@@ -597,7 +813,7 @@ let ws = null;
                     prodCont.innerHTML = data.productos_top.map(p => `
                         <div class="product-row">
                             <div class="product-rank">${safeNumber(p.rank)}</div>
-                            <img class="product-thumb" src="${escapeHtml(safeImageUrl(p.image_url))}" alt="${escapeHtml(p.name)}" onerror="this.style.opacity='0.5'">
+                            <img class="product-thumb" src="${escapeHtml(safeImageUrl(p.image_url))}" alt="${escapeHtml(p.name)}" data-image-fallback="/iot/product-image/catalogo-general">
                             <div class="product-info">
                                 <div class="product-name">${escapeHtml(p.name)}</div>
                                 <div class="product-queries">${safeNumber(p.consultas)} consultas/ventas &bull; ${escapeHtml(p.precio)}</div>
@@ -628,7 +844,7 @@ let ws = null;
                                 </div>
                             </td>
                             <td class="iot-node-val">${escapeHtml(n.valor)}</td>
-                            <td style="text-align: right;">
+                            <td class="volito-style-13cbe03b9afc">
                                 <span class="status-pill ${n.estado === 'Normal' || n.estado === 'Activo' ? 'normal' : 'warn'}">${escapeHtml(n.estado)}</span>
                             </td>
                         </tr>
@@ -776,7 +992,7 @@ let ws = null;
             if (!tbody) return;
 
             if (!orders || orders.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--text-sub); padding:30px;">No se encontraron órdenes con el criterio seleccionado.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="volito-style-eb92e9bec7d4">No se encontraron órdenes con el criterio seleccionado.</td></tr>`;
                 return;
             }
 
@@ -792,53 +1008,53 @@ let ws = null;
                 }
 
                 const uuidShort = escapeHtml((o.uuid || '').slice(0, 8));
-                const safeUuid = safeJsArg(o.uuid || '');
+                const orderUuid = String(o.uuid || '');
                 const orderId = Math.max(0, Math.trunc(safeNumber(o.id)));
                 const safeAmount = safeNumber(o.total).toFixed(2);
                 const voucherBadge = o.voucher_id
-                    ? `<div style="font-family:'JetBrains Mono',monospace; font-size:0.70rem; color:var(--primary); margin-top:2px;">Voucher: ${escapeHtml(o.voucher_id)}</div>`
+                    ? `<div class="volito-style-e177c5f573bc">Voucher: ${escapeHtml(o.voucher_id)}</div>`
                     : '';
 
                 const customerDisplay = `
-                    <div style="font-weight:600; color:#ffffff;">${escapeHtml(o.customer_name || 'Cliente Tótem')}</div>
-                    <div style="font-size:0.74rem; color:var(--text-sub); font-family:'JetBrains Mono',monospace;">📱 ${escapeHtml(o.customer_phone || 'Presencial')}</div>
+                    <div class="volito-style-2a0cb689c331">${escapeHtml(o.customer_name || 'Cliente Tótem')}</div>
+                    <div class="volito-style-d65b59c8b7bd">📱 ${escapeHtml(o.customer_phone || 'Presencial')}</div>
                 `;
 
                 return `
                     <tr>
                         <td>
-                            <strong style="color:#ffffff;">#${orderId}</strong>
-                            <div style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-sub);">${uuidShort}...</div>
+                            <strong class="volito-style-9ff0f61a8476">#${orderId}</strong>
+                            <div class="volito-style-b87bf38718dc">${uuidShort}...</div>
                         </td>
-                        <td style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(o.created_at)}</td>
+                        <td class="volito-style-b7d117f77b7d">${escapeHtml(o.created_at)}</td>
                         <td>
                             ${customerDisplay}
                         </td>
                         <td>
-                            <div style="font-weight:600; color:#ffffff; font-size:0.84rem;">${escapeHtml(o.items_summary)}</div>
-                            <div style="font-size:0.70rem; color:var(--text-sub);">${safeNumber(o.items_count, 1)} producto(s) en orden</div>
+                            <div class="volito-style-b9b307705d61">${escapeHtml(o.items_summary)}</div>
+                            <div class="volito-style-42b22d87a039">${safeNumber(o.items_count, 1)} producto(s) en orden</div>
                         </td>
                         <td>
-                            <div style="font-size:0.80rem; color:var(--text-muted);">${escapeHtml(o.payment_method)}</div>
+                            <div class="volito-style-623cd4b50ac7">${escapeHtml(o.payment_method)}</div>
                             ${voucherBadge}
                         </td>
                         <td>
-                            <span class="status-pill ${badgeClass}" style="cursor:pointer;" title="Click para ver detalle y cambiar estado" onclick="openOrderDetailModal(${orderId})">
+                            <span class="status-pill ${badgeClass} volito-style-63d058f84965" title="Click para ver detalle y cambiar estado" ${actionAttrs('openOrderDetailModal', [orderId])}>
                                 ${badgeText}
                             </span>
                         </td>
-                        <td style="text-align: right; font-weight:700; color:var(--primary); font-size:0.92rem;">
+                        <td class="volito-style-7eef59a893f9">
                             Bs. ${safeAmount}
                         </td>
-                        <td style="text-align: center; white-space: nowrap;">
-                            <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: center;">
-                                <button class="btn-table-sm btn-edit" title="Ver Detalle de Orden y Cliente" onclick="openOrderDetailModal(${orderId})">
+                        <td class="volito-style-c3400183ffeb">
+                            <div class="volito-style-c429cedbde4c">
+                                <button class="btn-table-sm btn-edit" title="Ver Detalle de Orden y Cliente" ${actionAttrs('openOrderDetailModal', [orderId])}>
                                     👁️ Detalle
                                 </button>
-                                <button class="btn-table-action" style="padding: 5px 8px; font-size: 0.76rem;" title="Ver QR BNB" onclick="openOrderQrModal(${safeUuid}, ${safeAmount}, ${orderId})">
+                                <button class="btn-table-action volito-style-ed1453926948" title="Ver QR BNB" ${actionAttrs('openOrderQrModal', [orderUuid, Number(safeAmount), orderId])}>
                                     💳 QR
                                 </button>
-                                <button class="btn-table-action" style="padding: 5px 8px; font-size: 0.76rem;" title="Proyectar QR en pantalla ST7789" onclick="showOrderQrOnTotem(${safeUuid}, 'Bs. ${safeAmount}')">
+                                <button class="btn-table-action volito-style-ed1453926948" title="Proyectar QR en pantalla ST7789" ${actionAttrs('showOrderQrOnTotem', [orderUuid, `Bs. ${safeAmount}`])}>
                                     🖥️
                                 </button>
                             </div>
@@ -857,8 +1073,8 @@ let ws = null;
             orderId = Math.max(0, Math.trunc(safeNumber(orderId)));
             if (!modal || !bodyEl) return;
             if (titleEl) titleEl.textContent = `Detalle de Orden #${orderId}`;
-            bodyEl.innerHTML = `<div style="text-align:center; padding:30px; color:var(--text-sub);">⏳ Cargando detalles de la orden #${orderId}...</div>`;
-            if (footerEl) footerEl.innerHTML = `<button type="button" class="btn btn-secondary" onclick="closeOrderDetailModal()">Cerrar</button>`;
+            bodyEl.innerHTML = `<div class="volito-style-0e8a1b1dc749">⏳ Cargando detalles de la orden #${orderId}...</div>`;
+            if (footerEl) footerEl.innerHTML = `<button type="button" class="btn btn-secondary" ${actionAttrs('closeOrderDetailModal')}>Cerrar</button>`;
             modal.classList.add('active');
 
             try {
@@ -866,7 +1082,7 @@ let ws = null;
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
                 const o = data.order;
-                const orderUuidArg = safeJsArg(o.uuid || '');
+                const orderUuidArg = String(o.uuid || '');
                 const orderTotal = safeNumber(o.total);
                 const orderTotalText = orderTotal.toFixed(2);
 
@@ -878,14 +1094,14 @@ let ws = null;
                 if (o.bnb_payment) {
                     const b = o.bnb_payment;
                     const paidDateStr = b.paid_at ? `&bull; Pagado el: <strong>${escapeHtml(b.paid_at)}</strong>` : '';
-                    const voucherStr = b.voucher_id ? `<span style="font-family:'JetBrains Mono',monospace; color:var(--primary); font-weight:700;">${escapeHtml(b.voucher_id)}</span>` : 'Sin voucher emitido';
+                    const voucherStr = b.voucher_id ? `<span class="volito-style-36fc25f33452">${escapeHtml(b.voucher_id)}</span>` : 'Sin voucher emitido';
                     bnbHtml = `
-                        <div style="background:rgba(0,229,117,0.06); border:1px solid rgba(0,229,117,0.2); border-radius:10px; padding:14px; margin-top:14px;">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-                                <strong style="color:var(--primary); font-size:0.86rem;">💳 Comprobante Transaccional BNB QR</strong>
+                        <div class="volito-style-7f2a34757824">
+                            <div class="volito-style-e5d6bae9334e">
+                                <strong class="volito-style-a50eb1f1026b">💳 Comprobante Transaccional BNB QR</strong>
                                 <span class="status-pill ${b.status === 'completed' || b.status === 'PAID' ? 'normal' : 'warn'}">${escapeHtml(String(b.status || 'pending').toUpperCase())}</span>
                             </div>
-                            <div style="font-size:0.80rem; color:var(--text-muted); display:flex; flex-direction:column; gap:4px;">
+                            <div class="volito-style-c73d5ac66e8e">
                                 <div>Voucher Bancario: ${voucherStr}</div>
                                 <div>Glosa Legal: <em>${escapeHtml(b.gloss || 'Sin glosa')}</em></div>
                                 <div>Monto BNB: <strong>Bs. ${safeNumber(b.amount).toFixed(2)}</strong> ${paidDateStr}</div>
@@ -896,66 +1112,66 @@ let ws = null;
 
                 const itemsRows = (o.items || []).map(it => `
                     <tr>
-                        <td style="width:40px;">
+                        <td class="volito-style-907a32b95cde">
                             <img src="${escapeHtml(safeImageUrl(it.image_url, '/iot/product-image/catalogo-general'))}"
                                  alt="${escapeHtml(it.name)}"
-                                 style="width:36px; height:36px; border-radius:6px; object-fit:cover; border:1px solid var(--border);" />
+                                  class="volito-style-7de7b1bfe436"/>
                         </td>
                         <td>
-                            <strong style="color:#ffffff; font-size:0.84rem;">${escapeHtml(it.name)}</strong>
-                            <div style="font-size:0.72rem; color:var(--text-sub);">${escapeHtml(it.category)} &bull; slug: ${escapeHtml(it.slug)}</div>
+                            <strong class="volito-style-58c105836056">${escapeHtml(it.name)}</strong>
+                            <div class="volito-style-13fe36c79359">${escapeHtml(it.category)} &bull; slug: ${escapeHtml(it.slug)}</div>
                         </td>
-                        <td style="text-align:center; font-weight:600;">${safeNumber(it.quantity)}</td>
-                        <td style="text-align:right; font-size:0.82rem; color:var(--text-muted);">Bs. ${safeNumber(it.unit_price).toFixed(2)}</td>
-                        <td style="text-align:right; font-weight:700; color:var(--primary); font-size:0.88rem;">Bs. ${safeNumber(it.subtotal).toFixed(2)}</td>
+                        <td class="volito-style-94a5455c92ca">${safeNumber(it.quantity)}</td>
+                        <td class="volito-style-374035415c2a">Bs. ${safeNumber(it.unit_price).toFixed(2)}</td>
+                        <td class="volito-style-477bb2e03435">Bs. ${safeNumber(it.subtotal).toFixed(2)}</td>
                     </tr>
                 `).join('');
 
                 const cleanPhone = String(o.customer.phone || '').replace(/[^0-9]/g, '');
                 const waLink = cleanPhone.length >= 8
-                    ? `<a href="https://wa.me/${cleanPhone}" target="_blank" style="color:var(--primary); text-decoration:none; margin-left:8px; font-size:0.75rem;">📲 Abrir WhatsApp</a>`
+                    ? `<a href="https://wa.me/${cleanPhone}" target="_blank" class="volito-style-9ac2ea07dab2">📲 Abrir WhatsApp</a>`
                     : '';
 
                 bodyEl.innerHTML = `
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; background:#06090d; border:1px solid var(--border); border-radius:10px; padding:14px;">
+                    <div class="volito-style-79c22061848b">
                         <div>
-                            <div style="font-size:0.72rem; color:var(--text-sub); text-transform:uppercase;">Identificador</div>
-                            <div style="font-size:0.95rem; font-weight:700; color:#ffffff;">Orden #${Math.max(0, Math.trunc(safeNumber(o.id)))} ${badgeHtml}</div>
-                            <div style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-sub);">${escapeHtml(o.uuid)}</div>
+                            <div class="volito-style-69466b7beb1a">Identificador</div>
+                            <div class="volito-style-14ed6a1ff032">Orden #${Math.max(0, Math.trunc(safeNumber(o.id)))} ${badgeHtml}</div>
+                            <div class="volito-style-b87bf38718dc">${escapeHtml(o.uuid)}</div>
                         </div>
                         <div>
-                            <div style="font-size:0.72rem; color:var(--text-sub); text-transform:uppercase;">Fecha y Creación</div>
-                            <div style="font-size:0.88rem; color:#ffffff; font-weight:600;">${escapeHtml(o.created_at)}</div>
-                            <div style="font-size:0.74rem; color:var(--text-muted);">Método: ${escapeHtml(o.payment_method)}</div>
+                            <div class="volito-style-69466b7beb1a">Fecha y Creación</div>
+                            <div class="volito-style-3cb313f50de0">${escapeHtml(o.created_at)}</div>
+                            <div class="volito-style-b920349114c3">Método: ${escapeHtml(o.payment_method)}</div>
                         </div>
                         <div>
-                            <div style="font-size:0.72rem; color:var(--text-sub); text-transform:uppercase;">Cliente / Canal</div>
-                            <div style="font-size:0.88rem; color:#ffffff; font-weight:600;">${escapeHtml(o.customer.name)}</div>
-                            <div style="font-size:0.78rem; color:var(--text-muted); font-family:'JetBrains Mono',monospace;">
+                            <div class="volito-style-69466b7beb1a">Cliente / Canal</div>
+                            <div class="volito-style-3cb313f50de0">${escapeHtml(o.customer.name)}</div>
+                            <div class="volito-style-d9fb25d8c2cc">
                                 📱 ${escapeHtml(o.customer.phone)} ${waLink}
                             </div>
                         </div>
                         <div>
-                            <div style="font-size:0.72rem; color:var(--text-sub); text-transform:uppercase;">Atención IA</div>
-                            <div style="font-size:0.88rem; color:#ffffff; font-weight:600;">
+                            <div class="volito-style-69466b7beb1a">Atención IA</div>
+                            <div class="volito-style-3cb313f50de0">
                                 ${o.customer.is_ai_enabled ? '🤖 Modo Autónomo Activo' : '👨‍💼 Agente Manual'}
                             </div>
-                            <div style="font-size:0.74rem; color:var(--text-sub);">
+                            <div class="volito-style-fb3462531c83">
                                 ${safeNumber(o.customer.interaction_count)} mensajes en historial
                             </div>
                         </div>
                     </div>
 
-                    <div style="margin-top:14px;">
-                        <div style="font-size:0.84rem; font-weight:700; color:#ffffff; margin-bottom:8px;">Desglose de Productos</div>
-                        <table class="darko-table" style="font-size:0.82rem;">
+                    <div class="volito-style-88b9d5c61441">
+                        <div class="volito-style-bf6160f43661">Desglose de Productos</div>
+                        <table class="darko-table volito-style-b5b8533655cd">
                             <thead>
                                 <tr>
                                     <th></th>
                                     <th>Producto</th>
-                                    <th style="text-align:center;">Cant.</th>
-                                    <th style="text-align:right;">Precio</th>
-                                    <th style="text-align:right;">Subtotal</th>
+                                    <th class="volito-style-dac4fe6c9b25">Cant.</th>
+                                    <th class="volito-style-a527bac1eec4">Precio</th>
+                                    <th class="volito-style-a527bac1eec4">Subtotal</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -964,9 +1180,9 @@ let ws = null;
                         </table>
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; background:#06090d; border:1px solid var(--border); border-radius:10px; padding:12px 18px; margin-top:10px;">
-                        <span style="font-size:0.90rem; font-weight:600; color:var(--text-muted);">Total a Liquidar:</span>
-                        <span style="font-size:1.4rem; font-weight:800; color:var(--primary);">Bs. ${orderTotalText}</span>
+                    <div class="volito-style-1a0b3b6aa2d8">
+                        <span class="volito-style-445a603ad90c">Total a Liquidar:</span>
+                        <span class="volito-style-cf4788bd1c6c">Bs. ${orderTotalText}</span>
                     </div>
 
                     ${bnbHtml}
@@ -975,38 +1191,38 @@ let ws = null;
                 let statusButtons = '';
                 if (o.status !== 'paid') {
                     statusButtons += `
-                        <button type="button" class="btn btn-primary" onclick="updateOrderStatusAction(${Math.max(0, Math.trunc(safeNumber(o.id)))}, 'paid')">
+                        <button type="button" class="btn btn-primary" ${actionAttrs('updateOrderStatusAction', [Math.max(0, Math.trunc(safeNumber(o.id))), 'paid'])}>
                             ✔ Marcar como Pagada
                         </button>
                     `;
                 } else {
                     statusButtons += `
-                        <button type="button" class="btn btn-secondary" onclick="updateOrderStatusAction(${Math.max(0, Math.trunc(safeNumber(o.id)))}, 'pending')">
+                        <button type="button" class="btn btn-secondary" ${actionAttrs('updateOrderStatusAction', [Math.max(0, Math.trunc(safeNumber(o.id))), 'pending'])}>
                             ⏳ Marcar como Pendiente
                         </button>
                     `;
                 }
                 if (o.status !== 'cancelled') {
                     statusButtons += `
-                        <button type="button" class="btn btn-secondary" style="color:var(--badge-danger-text);" onclick="updateOrderStatusAction(${Math.max(0, Math.trunc(safeNumber(o.id)))}, 'cancelled')">
+                        <button type="button" class="btn btn-secondary volito-style-dd584ffbf5b7" ${actionAttrs('updateOrderStatusAction', [Math.max(0, Math.trunc(safeNumber(o.id))), 'cancelled'])}>
                             ❌ Cancelar Orden
                         </button>
                     `;
                 }
 
                 footerEl.innerHTML = `
-                    <button type="button" class="btn btn-secondary" onclick="closeOrderDetailModal()">Cerrar</button>
-                    <button type="button" class="btn btn-secondary" onclick="openOrderQrModal(${orderUuidArg}, ${orderTotal}, ${Math.max(0, Math.trunc(safeNumber(o.id)))})">
+                    <button type="button" class="btn btn-secondary" ${actionAttrs('closeOrderDetailModal')}>Cerrar</button>
+                    <button type="button" class="btn btn-secondary" ${actionAttrs('openOrderQrModal', [orderUuidArg, orderTotal, Math.max(0, Math.trunc(safeNumber(o.id)))])}>
                         💳 Ver QR BNB
                     </button>
-                    <button type="button" class="btn btn-secondary" onclick="showOrderQrOnTotem(${orderUuidArg}, 'Bs. ${orderTotalText}')">
+                    <button type="button" class="btn btn-secondary" ${actionAttrs('showOrderQrOnTotem', [o.uuid || '', `Bs. ${orderTotalText}`])}>
                         🖥️ Proyectar en Tótem
                     </button>
                     ${statusButtons}
                 `;
 
             } catch (err) {
-                bodyEl.innerHTML = `<div style="text-align:center; padding:30px; color:var(--badge-danger-text);">❌ Error al cargar orden: ${escapeHtml(err.message)}</div>`;
+                bodyEl.innerHTML = `<div class="volito-style-cbcab545d912">❌ Error al cargar orden: ${escapeHtml(err.message)}</div>`;
             }
         }
 
@@ -1086,7 +1302,7 @@ let ws = null;
 
             if (tbody) {
                 if (catalog.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--text-sub); padding:30px;">No se encontraron productos en ecommerce_db.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="7" class="volito-style-eb92e9bec7d4">No se encontraron productos en ecommerce_db.</td></tr>`;
                     return;
                 }
                 tbody.innerHTML = catalog.map(p => {
@@ -1097,41 +1313,40 @@ let ws = null;
                     const safeSlug = String(p.slug || '').replace(/[^A-Za-z0-9_.-]/g, '');
                     const fallbackImg = `/iot/product-image/${encodeURIComponent(safeSlug)}`;
                     const displayImg = escapeHtml(safeImageUrl(p.image_url, fallbackImg));
-                    const safeName = safeJsArg(p.name || '');
-                    const safeSlugArg = safeJsArg(safeSlug);
+                    const productName = String(p.name || '');
                     const productId = Math.max(0, Math.trunc(safeNumber(p.id)));
                     const price = safeNumber(p.precio).toFixed(2);
 
                     return `
                         <tr>
                             <td>
-                                <img class="tbl-thumb" src="${displayImg}" alt="${escapeHtml(p.name)}" onerror="this.src='${escapeHtml(fallbackImg)}'" />
+                                <img class="tbl-thumb" src="${displayImg}" alt="${escapeHtml(p.name)}" data-image-fallback="${escapeHtml(fallbackImg)}" />
                             </td>
                             <td>
-                                <strong style="color:#ffffff;">${escapeHtml(p.name)}</strong>
-                                <div style="font-size:0.72rem; color:var(--text-sub); font-family:'JetBrains Mono',monospace;">slug: ${escapeHtml(safeSlug)} &bull; ${escapeHtml(p.marca)}</div>
+                                <strong class="volito-style-9ff0f61a8476">${escapeHtml(p.name)}</strong>
+                                <div class="volito-style-c267605531a5">slug: ${escapeHtml(safeSlug)} &bull; ${escapeHtml(p.marca)}</div>
                             </td>
-                            <td style="font-size:0.80rem; color:var(--text-muted);">${escapeHtml(p.categoria)}</td>
-                            <td style="font-weight:700; color:var(--primary); font-size:0.90rem;">Bs. ${price}</td>
+                            <td class="volito-style-623cd4b50ac7">${escapeHtml(p.categoria)}</td>
+                            <td class="volito-style-3cc2ac7ed71a">Bs. ${price}</td>
                             <td>
-                                <div style="font-size:0.80rem; color:#ffffff;">${safeNumber(p.variants_count)} variante(s)</div>
-                                <div style="font-size:0.72rem; color:var(--text-sub);">${safeNumber(p.total_stock)} unidades en stock</div>
+                                <div class="volito-style-5567ede99218">${safeNumber(p.variants_count)} variante(s)</div>
+                                <div class="volito-style-13fe36c79359">${safeNumber(p.total_stock)} unidades en stock</div>
                             </td>
                             <td>
                                 ${ragBadge}
                             </td>
-                            <td style="text-align: center; white-space: nowrap;">
-                                <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: center;">
-                                    <button class="btn-table-sm btn-edit" title="Editar Producto y Variantes" onclick="openProductEditor(${productId})">
+                            <td class="volito-style-c3400183ffeb">
+                                <div class="volito-style-c429cedbde4c">
+                                    <button class="btn-table-sm btn-edit" title="Editar Producto y Variantes" ${actionAttrs('openProductEditor', [productId])}>
                                         ✏️ Editar
                                     </button>
-                                    <button class="btn-table-sm btn-sync" title="Forzar Sincronización RAG" onclick="syncProductRAGAction(${productId}, ${safeName})">
+                                    <button class="btn-table-sm btn-sync" title="Forzar Sincronización RAG" ${actionAttrs('syncProductRAGAction', [productId, productName])}>
                                         🔄 RAG
                                     </button>
-                                    <button class="btn-table-sm btn-delete" title="Eliminar Producto" onclick="deleteProductAction(${productId}, ${safeName})">
+                                    <button class="btn-table-sm btn-delete" title="Eliminar Producto" ${actionAttrs('deleteProductAction', [productId, productName])}>
                                         🗑️
                                     </button>
-                                    <button class="btn-table-action" style="padding: 5px 8px; font-size: 0.76rem;" title="Proyectar en pantalla ST7789" onclick="showProductOnTotem(${safeSlugArg}, ${safeName}, '${price}')">
+                                    <button class="btn-table-action volito-style-ed1453926948" title="Proyectar en pantalla ST7789" ${actionAttrs('showProductOnTotem', [safeSlug, productName, price])}>
                                         🖥️
                                     </button>
                                 </div>
@@ -1142,11 +1357,327 @@ let ws = null;
             }
         }
 
+        function handleAmbientNoiseLive(event) {
+            const level = Number(event?.ambient_noise);
+            const threshold = Number(event?.noise_gate_threshold);
+            if (!Number.isFinite(level) || level < 0 || level > 65535 ||
+                !Number.isFinite(threshold) || threshold < 0 || threshold > 65535) return;
+
+            ambientNoiseLatest = {
+                level: Math.round(level),
+                threshold: Math.round(threshold),
+                deviceId: String(event.device_id || 'ESP32'),
+                receivedAt: Date.now(),
+            };
+            ambientNoiseLastMessageAt = ambientNoiseLatest.receivedAt;
+            ambientNoiseHistory.push(ambientNoiseLatest.level);
+            if (ambientNoiseHistory.length > AMBIENT_NOISE_HISTORY_LIMIT) ambientNoiseHistory.shift();
+            updateAmbientNoisePanel();
+        }
+
+        function handleTemperatureLive(event) {
+            const temperature = Number(event?.temperature);
+            const deviceId = String(event?.device_id || '');
+            if (!deviceId || !Number.isFinite(temperature) || temperature < -40 || temperature > 125) return;
+
+            const receivedAt = Date.now();
+            temperatureHistory.push({ value: temperature, at: receivedAt, deviceId, source: 'live' });
+            temperatureHistory = temperatureHistory
+                .filter(point => receivedAt - point.at <= TEMPERATURE_HISTORY_WINDOW_MS)
+                .slice(-TEMPERATURE_HISTORY_LIMIT);
+            temperatureLastMessageAt = receivedAt;
+
+            const card = Array.from(document.querySelectorAll('#devices-cards-container .device-card'))
+                .find(element => element.dataset.iotDeviceId === deviceId);
+            const value = card?.querySelector('.device-temperature-value');
+            if (value) value.textContent = `🌡️ ${temperature.toFixed(1)} °C`;
+
+            const device = lastMetricsData?.dispositivos_activos?.find(item => item.device_id === deviceId);
+            if (device) device.temperature = temperature;
+            updateTemperaturePanel();
+        }
+
+        async function fetchTemperatureHistory() {
+            if (temperatureHistoryLoad) return temperatureHistoryLoad;
+            temperatureHistoryLoad = (async () => {
+                try {
+                    const response = await fetch('/iot/dashboard/temperature-history?minutes=60', {
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        headers: { 'Accept': 'application/json' },
+                    });
+                    const payload = await response.json();
+                    if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+
+                    const persisted = (Array.isArray(payload.samples) ? payload.samples : [])
+                        .map(sample => ({
+                            value: Number(sample.value),
+                            at: Date.parse(sample.measured_at),
+                            deviceId: String(sample.device_id || ''),
+                            source: 'database',
+                        }))
+                        .filter(point => Number.isFinite(point.value) && Number.isFinite(point.at));
+
+                    const combined = [...persisted];
+                    const livePoints = temperatureHistory.filter(point =>
+                        point.source === 'live' && Date.now() - point.at <= TEMPERATURE_HISTORY_WINDOW_MS
+                    );
+                    livePoints.forEach(point => {
+                        const alreadyPersisted = combined.some(sample =>
+                            sample.deviceId === point.deviceId && Math.abs(sample.at - point.at) < 1500
+                        );
+                        if (!alreadyPersisted) combined.push(point);
+                    });
+                    temperatureHistory = combined
+                        .filter(point => Date.now() - point.at <= TEMPERATURE_HISTORY_WINDOW_MS)
+                        .sort((a, b) => a.at - b.at)
+                        .slice(-TEMPERATURE_HISTORY_LIMIT);
+                } catch (error) {
+                    console.warn('No se pudo cargar el historial térmico:', error);
+                } finally {
+                    temperatureHistoryLoad = null;
+                    updateTemperaturePanel();
+                }
+            })();
+            return temperatureHistoryLoad;
+        }
+
+        function updateTemperaturePanel() {
+            const valueEl = document.getElementById('temperature-live-value');
+            const minEl = document.getElementById('temperature-live-min');
+            const maxEl = document.getElementById('temperature-live-max');
+            const updatedEl = document.getElementById('temperature-live-updated');
+            const statusEl = document.getElementById('temperature-live-status');
+            const now = Date.now();
+            const visiblePoints = temperatureHistory.filter(point =>
+                now - point.at <= TEMPERATURE_HISTORY_WINDOW_MS
+            );
+
+            if (visiblePoints.length) {
+                const values = visiblePoints.map(point => point.value);
+                const latest = visiblePoints[visiblePoints.length - 1];
+                if (valueEl) valueEl.textContent = `${latest.value.toFixed(1)} °C`;
+                if (minEl) minEl.textContent = `${Math.min(...values).toFixed(1)} °C`;
+                if (maxEl) maxEl.textContent = `${Math.max(...values).toFixed(1)} °C`;
+                if (updatedEl) {
+                    const time = new Date(latest.at).toLocaleTimeString('es-BO');
+                    updatedEl.textContent = `Última muestra: ${time} · ${latest.deviceId}`;
+                }
+            } else {
+                if (valueEl) valueEl.textContent = 'Sin lectura';
+                if (minEl) minEl.textContent = '—';
+                if (maxEl) maxEl.textContent = '—';
+                if (updatedEl) updatedEl.textContent = 'La gráfica se llena cuando el ESP32 envía lecturas.';
+            }
+
+            const live = temperatureLastMessageAt > 0 && now - temperatureLastMessageAt <= 12000;
+            if (statusEl) {
+                statusEl.textContent = live ? 'En vivo · ~5 s' : (visiblePoints.length ? 'Historial · 1 h' : 'Esperando lecturas');
+                statusEl.classList.toggle('normal', live);
+                statusEl.classList.toggle('warn', !live);
+            }
+            drawTemperatureChart();
+        }
+
+        function drawTemperatureChart() {
+            const canvas = document.getElementById('temperature-history-chart');
+            if (!canvas) return;
+            const bounds = canvas.getBoundingClientRect();
+            if (bounds.width < 1) return;
+
+            const width = Math.min(bounds.width, Math.max(1, window.innerWidth - 96));
+            const height = 220;
+            const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+            const bitmapWidth = Math.round(width * pixelRatio);
+            const bitmapHeight = Math.round(height * pixelRatio);
+            if (canvas.width !== bitmapWidth || canvas.height !== bitmapHeight) {
+                canvas.width = bitmapWidth;
+                canvas.height = bitmapHeight;
+            }
+            const context = canvas.getContext('2d');
+            if (!context) return;
+            context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+            context.clearRect(0, 0, width, height);
+            context.fillStyle = '#080d12';
+            context.fillRect(0, 0, width, height);
+
+            const now = Date.now();
+            const windowStart = now - TEMPERATURE_HISTORY_WINDOW_MS;
+            const points = temperatureHistory.filter(point => point.at >= windowStart && point.at <= now + 1000);
+            const left = 58;
+            const right = 12;
+            const top = 14;
+            const bottom = 27;
+            const plotWidth = Math.max(1, width - left - right);
+            const plotHeight = height - top - bottom;
+            let minReading = points.length ? Math.min(...points.map(point => point.value)) : 20;
+            let maxReading = points.length ? Math.max(...points.map(point => point.value)) : 40;
+            if (maxReading - minReading < 4) {
+                const center = (maxReading + minReading) / 2;
+                minReading = center - 2;
+                maxReading = center + 2;
+            } else {
+                const padding = (maxReading - minReading) * 0.12;
+                minReading -= padding;
+                maxReading += padding;
+            }
+            minReading = Math.max(-40, minReading);
+            maxReading = Math.min(125, maxReading);
+
+            context.font = '11px monospace';
+            context.textAlign = 'right';
+            context.textBaseline = 'middle';
+            for (let line = 0; line <= 4; line += 1) {
+                const ratio = line / 4;
+                const y = top + plotHeight * ratio;
+                const reading = maxReading - (maxReading - minReading) * ratio;
+                context.strokeStyle = 'rgba(132, 150, 167, 0.18)';
+                context.lineWidth = 1;
+                context.beginPath();
+                context.moveTo(left, y);
+                context.lineTo(width - right, y);
+                context.stroke();
+                context.fillStyle = '#8496a7';
+                context.fillText(`${reading.toFixed(1)}°`, left - 8, y);
+            }
+
+            context.textAlign = 'left';
+            context.textBaseline = 'alphabetic';
+            context.fillStyle = '#8496a7';
+            context.fillText('Hace 60 min', left, height - 4);
+            context.textAlign = 'right';
+            context.fillText('Ahora', width - right, height - 4);
+
+            if (!points.length) {
+                context.textAlign = 'center';
+                context.textBaseline = 'middle';
+                context.fillStyle = '#8496a7';
+                context.fillText('Esperando lecturas del ESP32', left + plotWidth / 2, top + plotHeight / 2);
+                return;
+            }
+
+            context.strokeStyle = '#5ec8ff';
+            context.lineWidth = 2.5;
+            context.lineJoin = 'round';
+            context.lineCap = 'round';
+            context.beginPath();
+            points.forEach((point, index) => {
+                const x = left + plotWidth * ((point.at - windowStart) / TEMPERATURE_HISTORY_WINDOW_MS);
+                const y = top + plotHeight * (1 - (point.value - minReading) / (maxReading - minReading));
+                if (index === 0) context.moveTo(x, y);
+                else context.lineTo(x, y);
+            });
+            context.stroke();
+
+            const last = points[points.length - 1];
+            const lastX = left + plotWidth * ((last.at - windowStart) / TEMPERATURE_HISTORY_WINDOW_MS);
+            const lastY = top + plotHeight * (1 - (last.value - minReading) / (maxReading - minReading));
+            context.fillStyle = '#5ec8ff';
+            context.beginPath();
+            context.arc(lastX, lastY, 4, 0, Math.PI * 2);
+            context.fill();
+        }
+
+        function updateAmbientNoisePanel() {
+            const valueEl = document.getElementById('ambient-live-value');
+            const thresholdEl = document.getElementById('ambient-live-threshold');
+            const updatedEl = document.getElementById('ambient-live-updated');
+            const statusEl = document.getElementById('ambient-live-status');
+
+            if (ambientNoiseLatest) {
+                if (valueEl) valueEl.textContent = `${ambientNoiseLatest.level.toLocaleString('es-BO')} / 65535 ADC`;
+                if (thresholdEl) {
+                    thresholdEl.textContent = Number.isFinite(ambientNoiseLatest.threshold)
+                        ? ambientNoiseLatest.threshold.toLocaleString('es-BO')
+                        : 'No reportado';
+                }
+                if (updatedEl) {
+                    const receivedTime = new Date(ambientNoiseLatest.receivedAt).toLocaleTimeString('es-BO');
+                    updatedEl.textContent = `Última actualización: ${receivedTime} · ${ambientNoiseLatest.deviceId}`;
+                }
+            }
+
+            const live = ambientNoiseLastMessageAt > 0 && Date.now() - ambientNoiseLastMessageAt <= 3000;
+            if (statusEl) {
+                statusEl.textContent = live ? 'En vivo · 1 s' : (ambientNoiseLatest ? 'Sin actualización reciente' : 'Esperando ESP32');
+                statusEl.classList.toggle('normal', live);
+                statusEl.classList.toggle('warn', !live);
+            }
+            drawAmbientNoiseChart();
+        }
+
+        function refreshAmbientNoiseStatus() {
+            const statusEl = document.getElementById('ambient-live-status');
+            if (!statusEl) return;
+            const live = ambientNoiseLastMessageAt > 0 && Date.now() - ambientNoiseLastMessageAt <= 3000;
+            statusEl.textContent = live ? 'En vivo · 1 s' : (ambientNoiseLatest ? 'Pausado o sin actualización' : 'Esperando ESP32');
+            statusEl.classList.toggle('normal', live);
+            statusEl.classList.toggle('warn', !live);
+        }
+
+        function drawAmbientNoiseChart() {
+            const canvas = document.getElementById('ambient-noise-chart');
+            if (!canvas) return;
+            const bounds = canvas.getBoundingClientRect();
+            if (bounds.width < 1) return;
+
+            const width = bounds.width;
+            const height = 220;
+            const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(width * pixelRatio);
+            canvas.height = Math.round(height * pixelRatio);
+            const context = canvas.getContext('2d');
+            if (!context) return;
+            context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+            context.clearRect(0, 0, width, height);
+
+            const left = 54;
+            const right = 10;
+            const top = 12;
+            const bottom = 24;
+            const plotWidth = Math.max(1, width - left - right);
+            const plotHeight = height - top - bottom;
+            const maxReading = Math.max(1000, ...ambientNoiseHistory);
+            const maxY = Math.min(65535, Math.ceil(maxReading / 1000) * 1000);
+
+            context.font = '11px monospace';
+            context.textAlign = 'right';
+            context.textBaseline = 'middle';
+            for (let line = 0; line <= 4; line += 1) {
+                const y = top + (plotHeight * line / 4);
+                const reading = Math.round(maxY * (1 - line / 4));
+                context.strokeStyle = 'rgba(132, 150, 167, 0.18)';
+                context.lineWidth = 1;
+                context.beginPath();
+                context.moveTo(left, y);
+                context.lineTo(width - right, y);
+                context.stroke();
+                context.fillStyle = '#8496a7';
+                context.fillText(reading.toLocaleString('es-BO'), left - 8, y);
+            }
+
+            if (ambientNoiseHistory.length === 0) return;
+            context.strokeStyle = '#00e575';
+            context.lineWidth = 2.5;
+            context.lineJoin = 'round';
+            context.lineCap = 'round';
+            context.beginPath();
+            ambientNoiseHistory.forEach((reading, index) => {
+                const secondsAgo = ambientNoiseHistory.length - 1 - index;
+                const x = left + plotWidth * (1 - secondsAgo / (AMBIENT_NOISE_HISTORY_LIMIT - 1));
+                const y = top + plotHeight * (1 - Math.min(reading, maxY) / maxY);
+                if (index === 0) context.moveTo(x, y);
+                else context.lineTo(x, y);
+            });
+            context.stroke();
+        }
+
         function renderDevicesView(devices, metadata) {
             if (!devices) return;
             const container = document.getElementById('devices-cards-container');
             const activeKpiEl = document.getElementById('dev-kpi-active');
             const activeStatusEl = document.getElementById('dev-kpi-active-status');
+            const activeDetailEl = document.getElementById('dev-kpi-active-detail');
             const monitorsKpiEl = document.getElementById('dev-kpi-monitors');
 
             const activeCount = metadata ? (metadata.active_devices || 0) : 0;
@@ -1155,7 +1686,11 @@ let ws = null;
             if (activeKpiEl) activeKpiEl.textContent = activeCount;
             if (activeStatusEl) {
                 activeStatusEl.textContent = activeCount > 0 ? `• ${activeCount} en línea` : '• Standby';
-                activeStatusEl.style.color = activeCount > 0 ? 'var(--primary)' : 'var(--badge-warn-text)';
+                activeStatusEl.classList.toggle('is-status-active', activeCount > 0);
+                activeStatusEl.classList.toggle('is-status-standby', activeCount <= 0);
+            }
+            if (activeDetailEl) {
+                activeDetailEl.textContent = activeCount > 0 ? 'ESP32 conectado por WebSocket' : 'esperando ESP32 físico';
             }
             if (monitorsKpiEl) monitorsKpiEl.textContent = monitorsCount;
 
@@ -1166,13 +1701,15 @@ let ws = null;
                     const temperature = safeNumber(d.temperature, NaN);
                     const freeHeap = safeNumber(d.free_heap, NaN);
                     const rssi = safeNumber(d.wifi_rssi, NaN);
+                    const ambientNoise = safeNumber(d.ambient_noise, NaN);
                     const tempStr = Number.isFinite(temperature) ? `${temperature.toFixed(1)} °C` : 'N/A';
                     const heapStr = Number.isFinite(freeHeap) ? `${Math.round(freeHeap / 1024)} KB libres` : 'N/A';
                     const rssiStr = Number.isFinite(rssi) ? (rssi === 0 ? 'Local (Cable/Loop)' : `${rssi} dBm`) : 'Sin señal';
+                    const ambientNoiseStr = Number.isFinite(ambientNoise) ? `${ambientNoise.toLocaleString()} / 65535 ADC` : 'Sin lectura';
                     const deviceType = String(d.tipo || 'Dispositivo');
 
                     return `
-                        <div class="device-card">
+                        <div class="device-card" data-iot-device-id="${escapeHtml(d.device_id)}">
                             <div class="device-card-header">
                                 <div>
                                     <div class="device-title">
@@ -1190,12 +1727,16 @@ let ws = null;
                                     <span class="device-spec-val">📶 ${rssiStr}</span>
                                 </div>
                                 <div class="device-spec-item">
-                                    <span class="device-spec-label">Temperatura SoC</span>
-                                    <span class="device-spec-val">🌡️ ${tempStr}</span>
+                                    <span class="device-spec-label">Temperatura SoC · cada 5 s</span>
+                                    <span class="device-spec-val device-temperature-value">🌡️ ${tempStr}</span>
                                 </div>
                                 <div class="device-spec-item">
                                     <span class="device-spec-label">Memoria RAM Heap</span>
                                     <span class="device-spec-val">⚡ ${heapStr}</span>
+                                </div>
+                                <div class="device-spec-item">
+                                    <span class="device-spec-label">Ruido ambiente MAX4466</span>
+                                    <span class="device-spec-val">🎙️ ${ambientNoiseStr}</span>
                                 </div>
                                 <div class="device-spec-item">
                                     <span class="device-spec-label">Display ST7789</span>
@@ -1204,19 +1745,39 @@ let ws = null;
                             </div>
 
                             <div class="device-actions">
-                                <button class="btn-table-action" onclick="trigger('product')" style="flex:1; justify-content:center;">
+                                <button class="btn-table-action volito-style-80abb1a545b2" ${actionAttrs('trigger', ['product'])}>
                                     🖼️ Test Pantalla
                                 </button>
-                                <button class="btn-table-action" onclick="trigger('speaking')" style="flex:1; justify-content:center;">
+                                <button class="btn-table-action volito-style-80abb1a545b2" ${actionAttrs('trigger', ['speaking'])}>
                                     🎙️ Test Audio
                                 </button>
-                                <button class="btn-secondary" onclick="switchTab('simulator')" style="padding:6px 12px; font-size:0.76rem;">
+                                <button class="btn-secondary volito-style-65afb0e4cde1" ${actionAttrs('switchTab', ['simulator'])}>
                                     Simulador &rarr;
                                 </button>
                             </div>
                         </div>
                     `;
                 }).join('');
+            }
+
+            if (!ambientNoiseLatest) {
+                const deviceWithNoise = devices.find(device =>
+                    device.ambient_noise !== null && device.ambient_noise !== undefined &&
+                    Number.isFinite(Number(device.ambient_noise))
+                );
+                if (deviceWithNoise) {
+                    const threshold = Number(deviceWithNoise.noise_gate_threshold);
+                    ambientNoiseLatest = {
+                        level: Math.round(Number(deviceWithNoise.ambient_noise)),
+                        threshold: deviceWithNoise.noise_gate_threshold !== null && deviceWithNoise.noise_gate_threshold !== undefined && Number.isFinite(threshold)
+                            ? Math.round(threshold)
+                            : null,
+                        deviceId: String(deviceWithNoise.device_id || 'ESP32'),
+                        receivedAt: Date.now(),
+                    };
+                    ambientNoiseHistory.push(ambientNoiseLatest.level);
+                    updateAmbientNoisePanel();
+                }
             }
         }
 
@@ -1234,7 +1795,7 @@ let ws = null;
                     const level = ['normal', 'warn', 'danger'].includes(a.nivel) ? a.nivel : 'warn';
                     const levelText = escapeHtml(String(a.nivel || 'warn').toUpperCase());
                     return `
-                    <div class="alert-card" style="margin-bottom:12px;">
+                    <div class="alert-card volito-style-3ef1fa1aa112">
                         <div class="alert-icon ${level}">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                         </div>
@@ -1254,7 +1815,7 @@ let ws = null;
             const rows = document.querySelectorAll('#sales-table-body tr');
             rows.forEach(r => {
                 const text = r.textContent.toLowerCase();
-                r.style.display = text.includes(q) ? '' : 'none';
+                r.hidden = !text.includes(q);
             });
         }
 
@@ -1263,7 +1824,7 @@ let ws = null;
             const rows = document.querySelectorAll('#catalog-table-body tr');
             rows.forEach(r => {
                 const text = r.textContent.toLowerCase();
-                r.style.display = text.includes(q) ? '' : 'none';
+                r.hidden = !text.includes(q);
             });
         }
 
@@ -1278,7 +1839,7 @@ let ws = null;
                 if (data && data.payload) {
                     handleVisualEventPayload(data.payload, false);
                 }
-                appendLog(`Producto '${name || slug}' proyectado (${data.clients_notified} nodos notificados)`);
+                appendLog(`Producto '${name || slug}' -> ${data.clients_notified} clientes; imagen recibida por ESP32: ${data.image_devices_notified ?? 0}`);
                 switchTab('simulator');
             } catch (err) {
                 appendLog(`Error proyectando producto '${slug}': ${err}`);
@@ -1317,11 +1878,23 @@ let ws = null;
 
                 ws.onmessage = (ev) => {
                     if (typeof ev.data === 'string') {
-                        appendLog(`WS JSON <- ${ev.data}`);
+                        let parsed;
                         try {
-                            const parsed = JSON.parse(ev.data);
-                            handleVisualEventPayload(parsed, false);
-                        } catch (e) {}
+                            parsed = JSON.parse(ev.data);
+                        } catch (e) {
+                            appendLog(`WS JSON <- ${ev.data}`);
+                            return;
+                        }
+                        if (parsed.type === 'AMBIENT_NOISE_LIVE') {
+                            handleAmbientNoiseLive(parsed);
+                            return;
+                        }
+                        if (parsed.type === 'TEMPERATURE_LIVE') {
+                            handleTemperatureLive(parsed);
+                            return;
+                        }
+                        appendLog(`WS JSON <- ${ev.data}`);
+                        handleVisualEventPayload(parsed, false);
                     } else {
                         appendLog(`WS PCM  <- Trama binaria de voz (${ev.data.byteLength} bytes)`, true);
                         playPcm16Chunk(ev.data);
@@ -1369,8 +1942,8 @@ let ws = null;
         function toggleVariantsSection(checked) {
             const wrap = document.getElementById('variants-section-wrap');
             const btn = document.getElementById('btn-add-variant');
-            if (wrap) wrap.style.display = checked ? 'flex' : 'none';
-            if (btn) btn.style.display = checked ? 'inline-block' : 'none';
+            setDisplayClass(wrap, checked ? 'flex' : 'none');
+            setDisplayClass(btn, checked ? 'inline-block' : 'none');
             const list = document.getElementById('variants-list');
             if (checked && list && list.children.length === 0) {
                 addVariantRow();
@@ -1415,8 +1988,8 @@ let ws = null;
             const wrap = document.getElementById('variants-edit-section-wrap');
             const btnAdd = document.getElementById('btn-add-variant-edit');
             const list = document.getElementById('variants-edit-list');
-            if (wrap) wrap.style.display = checked ? 'block' : 'none';
-            if (btnAdd) btnAdd.style.display = checked ? 'inline-flex' : 'none';
+            setDisplayClass(wrap, checked ? 'block' : 'none');
+            setDisplayClass(btnAdd, checked ? 'inline-flex' : 'none');
             if (checked && list && list.children.length === 0) {
                 addEditorVariantRow();
             }
@@ -1445,24 +2018,24 @@ let ws = null;
             row.className = 'variant-item';
             row.dataset.variantId = vid;
             row.innerHTML = `
-                <div style="display:flex; flex-direction:column; gap:4px;">
-                    <label style="font-size:0.70rem; color:var(--text-sub);">SKU / Código</label>
-                    <input type="text" class="form-input var-sku" placeholder="Ej: SKU-01" value="${escapeHtml(sku)}" style="font-size:0.80rem; padding:6px 10px;" />
+                <div class="volito-style-1fdb2b43026b">
+                    <label class="volito-style-42b22d87a039">SKU / Código</label>
+                    <input type="text" class="form-input var-sku volito-style-f600abcf98fa" placeholder="Ej: SKU-01" value="${escapeHtml(sku)}" />
                 </div>
-                <div style="display:flex; flex-direction:column; gap:4px;">
-                    <label style="font-size:0.70rem; color:var(--text-sub);">Stock Disp.</label>
-                    <input type="number" class="form-input var-stock" placeholder="10" value="${stock}" style="font-size:0.80rem; padding:6px 10px;" />
+                <div class="volito-style-1fdb2b43026b">
+                    <label class="volito-style-42b22d87a039">Stock Disp.</label>
+                    <input type="number" class="form-input var-stock volito-style-f600abcf98fa" placeholder="10" value="${stock}" />
                 </div>
-                <div style="display:flex; flex-direction:column; gap:4px;">
-                    <label style="font-size:0.70rem; color:var(--text-sub);">Precio Var. (Bs.)</label>
-                    <input type="number" step="0.01" class="form-input var-price" placeholder="Base" value="${price}" style="font-size:0.80rem; padding:6px 10px;" />
+                <div class="volito-style-1fdb2b43026b">
+                    <label class="volito-style-42b22d87a039">Precio Var. (Bs.)</label>
+                    <input type="number" step="0.01" class="form-input var-price volito-style-f600abcf98fa" placeholder="Base" value="${price}" />
                 </div>
-                <div style="display:flex; flex-direction:column; gap:4px;">
-                    <label style="font-size:0.70rem; color:var(--text-sub);">Atributos (Color, Talla, Modelo)</label>
-                    <input type="text" class="form-input var-attrs" placeholder="Color: Negro, Talla: M" value="${attrsStr}" style="font-size:0.80rem; padding:6px 10px;" />
+                <div class="volito-style-1fdb2b43026b">
+                    <label class="volito-style-42b22d87a039">Atributos (Color, Talla, Modelo)</label>
+                    <input type="text" class="form-input var-attrs volito-style-f600abcf98fa" placeholder="Color: Negro, Talla: M" value="${attrsStr}" />
                 </div>
-                <div style="display:flex; align-items:flex-end;">
-                    <button type="button" class="btn-table-sm btn-delete" onclick="removeEditorVariantRow(this)" style="padding:7px 10px;" title="Eliminar Variante">🗑️</button>
+                <div class="volito-style-f149c56430db">
+                    <button type="button" class="btn-table-sm btn-delete volito-style-0422fc588f96" ${actionAttrs('removeEditorVariantRow')} title="Eliminar Variante">🗑️</button>
                 </div>
             `;
             list.appendChild(row);
@@ -1596,30 +2169,36 @@ let ws = null;
         async function uploadEditorImageToCloudinary(fileInput) {
             const file = fileInput.files && fileInput.files[0];
             if (!file) return;
+            fileInput.value = '';
 
             const statusEl = document.getElementById('prod-edit-upload-status');
             const previewEl = document.getElementById('prod-edit-img-preview');
             const urlInput = document.getElementById('prod-edit-image-url');
+            const allowedTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif']);
+
+            if (!allowedTypes.has(file.type) || file.size === 0 || file.size > 8 * 1024 * 1024) {
+                if (statusEl) statusEl.textContent = '❌ Usa PNG, JPEG, WebP o AVIF de hasta 8 MB.';
+                showToast('Selecciona una imagen PNG, JPEG, WebP o AVIF de hasta 8 MB.', 'error');
+                return;
+            }
 
             try {
                 if (statusEl) statusEl.textContent = '⏳ Subiendo a Cloudinary...';
 
-                let cloudName = 'dikmdnsxy';
-                let uploadPreset = 'gymcontrol_unsigned';
-                try {
-                    const cfgRes = await fetch(`/api/admin/cloudinary-config`);
-                    if (cfgRes.ok) {
-                        const cfgData = await cfgRes.json();
-                        if (cfgData.cloud_name) cloudName = cfgData.cloud_name;
-                        if (cfgData.upload_preset) uploadPreset = cfgData.upload_preset;
-                    }
-                } catch (e) {}
+                const cfgRes = await fetch('/api/admin/cloudinary-config', { cache: 'no-store' });
+                if (!cfgRes.ok) throw new Error('No se pudo obtener la configuración de carga.');
+                const cfgData = await cfgRes.json();
+                const cloudName = String(cfgData.cloud_name || '');
+                const uploadPreset = String(cfgData.upload_preset || '');
+                if (!/^[A-Za-z0-9_-]{1,100}$/.test(cloudName) || !/^[A-Za-z0-9_-]{1,100}$/.test(uploadPreset)) {
+                    throw new Error('La configuración de Cloudinary no es válida.');
+                }
 
                 const formData = new FormData();
                 formData.append('file', file);
                 formData.append('upload_preset', uploadPreset);
 
-                const cRes = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+                const cRes = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`, {
                     method: 'POST',
                     body: formData
                 });
@@ -1630,10 +2209,18 @@ let ws = null;
                 }
 
                 const cData = await cRes.json();
-                const secureUrl = cData.secure_url;
+                const parsedImageUrl = new URL(String(cData.secure_url || ''));
+                if (
+                    parsedImageUrl.protocol !== 'https:' ||
+                    parsedImageUrl.hostname !== 'res.cloudinary.com' ||
+                    !parsedImageUrl.pathname.startsWith(`/${cloudName}/image/upload/`)
+                ) {
+                    throw new Error('Cloudinary devolvió una dirección de imagen no permitida.');
+                }
+                const secureUrl = parsedImageUrl.href;
 
                 if (urlInput) urlInput.value = secureUrl;
-                if (previewEl) previewEl.src = secureUrl;
+                if (previewEl) previewEl.src = safeImageUrl(secureUrl);
                 if (statusEl) statusEl.textContent = '✅ Subida completada a Cloudinary';
                 showToast('Foto subida a Cloudinary exitosamente', 'success');
             } catch (err) {
@@ -1733,7 +2320,7 @@ let ws = null;
 
             try {
                 btns.forEach(b => { if (b) b.disabled = true; });
-                spinners.forEach(s => s.style.display = 'inline-block');
+                spinners.forEach(s => setDisplayClass(s, 'inline-block'));
                 labels.forEach(l => l.textContent = 'Guardando & Sincronizando RAG...');
 
                 const url = prodId
@@ -1757,7 +2344,7 @@ let ws = null;
                 showToast(`Error al guardar: ${err.message}`, 'error');
             } finally {
                 btns.forEach(b => { if (b) b.disabled = false; });
-                spinners.forEach(s => s.style.display = 'none');
+                spinners.forEach(s => setDisplayClass(s, 'none'));
                 labels.forEach(l => l.textContent = '💾 Guardar Cambios & Sincronizar RAG');
             }
         }
@@ -1803,12 +2390,61 @@ let ws = null;
         const requestedId = urlParams.get('id');
         if (requestedTab === 'product-edit') {
             openProductEditor(requestedId && requestedId !== 'new' ? requestedId : null);
-        } else if (requestedTab && ['simulator', 'devices', 'sales', 'products', 'alerts'].includes(requestedTab)) {
+        } else if (requestedTab && ['simulator', 'devices', 'vision', 'sales', 'products', 'alerts'].includes(requestedTab)) {
             switchTab(requestedTab);
         }
 
+        if (visionToggleButtonEl) visionToggleButtonEl.addEventListener('click', toggleVisionPreview);
+        updateGatewaySummary();
         updateMuteButtonUi();
         fetchMetrics();
+        fetchTemperatureHistory();
         connectWs();
         refreshByokStatus();
         setInterval(fetchMetrics, 8000);
+        setInterval(refreshAmbientNoiseStatus, 1000);
+        setInterval(updateTemperaturePanel, 1000);
+        window.addEventListener('resize', () => {
+            drawAmbientNoiseChart();
+            drawTemperatureChart();
+        });
+
+        // dashboard-security.js reemplaza los manejadores inline por delegación.
+        // Publicamos explícitamente las acciones que necesita para no depender
+        // de cómo el navegador expone las declaraciones globales del script.
+        Object.assign(window, {
+            addEditorVariantRow,
+            clearByokConfig,
+            closeOrderDetailModal,
+            closeOrderQrModal,
+            confirmRealPayment,
+            deleteProductAction,
+            filterCatalogTable,
+            filterSalesTable,
+            handleEditorNameInput,
+            handleProductEditorSubmit,
+            openOrderDetailModal,
+            openOrderQrModal,
+            openProductEditor,
+            projectActiveQrOnTotem,
+            removeEditorVariantRow,
+            safeImageUrl,
+            saveByokConfig,
+            sendVoiceTurn,
+            setOrderFilter,
+            setQuickPrompt,
+            showOrderQrOnTotem,
+            showProductOnTotem,
+            showRobotFace,
+            switchTab,
+            syncEditorProductRAG,
+            syncProductRAGAction,
+            testCurrentEditorProductOnTotem,
+            toggleAudioMute,
+            toggleEditorVariantsSection,
+            toggleSpeechRecording,
+            toggleTabs,
+            trigger,
+            updateOrderStatusAction,
+            uploadEditorImageToCloudinary,
+        });
