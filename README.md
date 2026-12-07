@@ -71,6 +71,14 @@ El tótem utiliza un microcontrolador **ESP32** conectado a una pantalla IPS **S
 ### 3. Pulsador Push-to-Talk
 - **Pulsador**: Conectado entre **GPIO 13** y **GND** (utiliza resistencia interna pull-up). Al mantenerlo presionado graba audio; al soltar procesa la consulta.
 
+### 4. Micrófono MAX4466 (ruido ambiente)
+- **OUT → GPIO 34** (ADC1), **VCC → 3V3**, **GND → GND**. Se muestrea en reposo para estimar el ruido ambiente que alimenta el filtro adaptativo y se reporta al dashboard.
+
+### 5. Alimentación
+- El tótem funciona de forma autónoma con un **adaptador USB de 5 V conectado a la toma de corriente**, sin depender de una computadora.
+- El regulador del ESP32 entrega **3,3 V** a la pantalla, los micrófonos y el pulsador, todos con **tierra común**.
+- Al energizarse arranca solo: se conecta a la primera red WiFi disponible de `WIFI_NETWORKS` y abre el WebSocket con el servidor.
+
 ---
 
 ## 📁 Estructura del Repositorio
@@ -157,6 +165,78 @@ La versión de hardware descrita aquí muestra texto, estados, productos y QR en
    python vision_ai/run_camera.py
    ```
 3. Cada vez que una persona cruce la línea de conteo, el dashboard actualizará el aforo. El saludo proactivo se activa cuando el tótem está conectado.
+
+---
+
+## ☁️ Despliegue en la Nube (AWS EC2)
+
+La versión de demostración corre en una instancia **AWS EC2** con Docker Compose y **Caddy** como proxy inverso, en el dominio `volobot.ddns.net`.
+
+```mermaid
+flowchart LR
+    ESP["ESP32 (tótem)"] -->|"ws:// puerto 80 + X-Device-Token"| CADDY
+    WEB["Navegador (dashboard)"] -->|"HTTPS 443 (Let's Encrypt)"| CADDY
+    CADDY["Caddy (proxy inverso)"] --> APP["FastAPI app:8000"]
+    APP --> PG[("PostgreSQL + pgvector")]
+    APP --> REDIS[("Redis")]
+```
+
+### 1. Backend en el servidor
+1. Clonar el repositorio en la instancia, copiar `.env.example` a `.env` y completar los valores. Puntos importantes:
+   - `APP_URL=https://volobot.ddns.net` (con el esquema `https://`).
+   - `DASHBOARD_PASSWORD` debe tener **24 caracteres o más**; si no, la validación de configuración detiene el backend.
+   - Claves de IA (`GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `ELEVENLABS_API_KEY`). La transcripción de voz usa Gemini.
+2. Levantar los servicios con `docker compose -f docker-compose.local.yml up -d`. El compose crea la red fija `volito-net`, a la que se une el contenedor de Caddy.
+3. Tras editar el `.env`, aplicar los cambios con `docker compose -f docker-compose.local.yml up -d app` (un `restart` no vuelve a leer el `.env`).
+
+> Las claves de IA cargadas desde el panel web solo se guardan en memoria y se pierden al reiniciar el contenedor. Para que sean permanentes, colocarlas en el `.env`.
+
+### 2. Proxy inverso con Caddy
+`Caddyfile` con dos bloques: HTTPS para el dashboard y HTTP plano para el ESP32 (el puerto 80 **no** se redirige a HTTPS):
+
+```
+http://volobot.ddns.net {
+	reverse_proxy app:8000
+}
+
+volobot.ddns.net {
+	reverse_proxy app:8000
+}
+```
+
+Caddy obtiene y renueva automáticamente el certificado de Let's Encrypt. En el grupo de seguridad de EC2 deben estar abiertos los puertos **80** y **443**.
+
+### 3. Firmware apuntando al servidor
+En `firmware/config.py`:
+
+```python
+WIFI_NETWORKS = [
+    ("RED_PRINCIPAL", "PASSWORD"),
+    ("HOTSPOT_CELULAR", "PASSWORD"),  # se prueban en orden
+]
+WS_HOST = "volobot.ddns.net"
+WS_PORT = 80        # ws:// plano; 443 activaría TLS en el ESP32
+WS_PATH = "/ws/iot"
+```
+
+Luego flashear con `python3 flash_esp32.py /dev/cu.usbserial-XXXX`. Para cambiar solo la configuración sin reflashear todo:
+
+```bash
+python3 -m mpremote connect /dev/cu.usbserial-XXXX cp firmware/config.py :config.py
+python3 -m mpremote connect /dev/cu.usbserial-XXXX reset
+```
+
+El endpoint `/ws/iot` exige `?role=device` y el header `X-Device-Token`; el firmware los envía automáticamente.
+
+---
+
+## 🔒 Seguridad
+
+- **Autenticación del dispositivo:** token secreto de 48+ caracteres enviado en el header `X-Device-Token` (nunca en la URL).
+- **Dashboard:** servido por HTTPS, login con cookies `HttpOnly`, protección CSRF y límite de 5 intentos de login por minuto.
+- **Base de datos:** conexión con TLS, usuario de aplicación con permisos mínimos y **Row Level Security (RLS)**.
+- **Superficie reducida:** `/docs`, `/redoc` y `/openapi.json` desactivados; `/chat/test` requiere `X-Internal-Secret`.
+- **Limitación conocida:** con el firmware completo cargado, el ESP32 no tiene memoria suficiente para completar el handshake TLS, por lo que su canal usa `ws://` protegido por el token. Mejora futura: ESP32 con PSRAM o MQTT sobre TLS.
 
 ---
 
